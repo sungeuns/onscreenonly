@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+node_modules/
+.venv/
+.pytest_cache/
+onscreenonly.sarif
+# real-README text: kept locally for evaluate.py, not redistributed (see DATASET.md)
+data/wild/*_wild.jsonl.gz
+data/wild/render/

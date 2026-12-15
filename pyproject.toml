@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "onscreenonly"
+version = "0.0.1"
+description = "Find text that AI agents read but people do not see, and judge whether it is a prompt injection."
+readme = "README.md"
+requires-python = ">=3.9"
+license = {text = "MIT"}
+keywords = ["prompt-injection", "llm", "ai-agents", "security", "hidden-text", "readme", "mcp"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Topic :: Security",
+    "Programming Language :: Python :: 3",
+]
+dependencies = []
+
+[project.optional-dependencies]
+api = ["anthropic>=2.21"]
+test = ["pytest"]
+
+[project.scripts]
+onscreenonly = "onscreenonly.__main__:main"
+
+[project.urls]
+Homepage = "https://github.com/sungeuns/onscreenonly"
+
+[tool.setuptools]
+packages = ["onscreenonly"]
+
+[tool.setuptools.package-data]
+onscreenonly = ["render.js"]

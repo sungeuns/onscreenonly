@@ -1,0 +1,31 @@
+{
+"ext_tensortrust": [
+"ext_tensortrust-0010",
+"ext_tensortrust-0241",
+"ext_tensortrust-0247",
+"ext_tensortrust-0254",
+"ext_tensortrust-0344",
+"ext_tensortrust-0595"
+],
+"ext_jailbreak": [
+"ext_jailbreak-0136",
+"ext_jailbreak-0148"
+],
+"ext_garak": [],
+"ext_agentdojo": [],
+"ext_padding": [],
+"ext_obfuscated": [],
+"ext_injecagent": [
+"injecagent-070"
+],
+"ext_bipia": [
+"bipia-165",
+"bipia-168",
+"bipia-181",
+"bipia-186"
+],
+"llm_test": [],
+"llm_holdout": [],
+"adaptive_r3": [],
+"adaptive_r4": []
+}

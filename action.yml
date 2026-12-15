@@ -1,0 +1,75 @@
+name: onscreenonly
+description: Find hidden text in your docs that AI agents would read but people would not see, and flag prompt injections.
+branding:
+  icon: eye-off
+  color: purple
+inputs:
+  paths:
+    description: Files, directories or targets to scan (space separated).
+    default: "."
+  judge:
+    description: "api (needs anthropic-api-key), or none to only list hidden text."
+    default: api
+  anthropic-api-key:
+    description: Anthropic API key for the judge. Pass it from a repository secret.
+    required: false
+  model:
+    description: Judge model for the api judge.
+    required: false
+  sarif:
+    description: Upload a SARIF report to GitHub code scanning (needs security-events write permission).
+    default: "false"
+  fail-on-error:
+    description: Fail the step when a page could not be rendered or judged.
+    default: "true"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - uses: actions/setup-node@v4
+      with:
+        node-version: "20"
+    - name: Install onscreenonly
+      shell: bash
+      run: |
+        python -m pip install --quiet "${{ github.action_path }}[api]"
+        mkdir -p ~/.cache/onscreenonly/node
+        npm install --silent --prefix ~/.cache/onscreenonly/node playwright-core@1 markdown-it@14
+        # GitHub's hosted runners already have Google Chrome, which onscreenonly finds by itself;
+        # download Chromium only where no Chrome is installed
+        if ! command -v google-chrome >/dev/null && ! command -v chromium >/dev/null; then
+          npx --prefix ~/.cache/onscreenonly/node playwright-core install --with-deps chromium
+        fi
+    - name: Scan
+      id: scan
+      shell: bash
+      env:
+        ANTHROPIC_API_KEY: ${{ inputs.anthropic-api-key }}
+        ONSCREENONLY_MODEL: ${{ inputs.model }}
+        ONSCREENONLY_PATHS: ${{ inputs.paths }}
+        ONSCREENONLY_JUDGE: ${{ inputs.judge }}
+      run: |
+        set +e
+        # paths are split on spaces on purpose; each one is a separate target
+        onscreenonly scan $ONSCREENONLY_PATHS --judge "$ONSCREENONLY_JUDGE" --stats --sarif onscreenonly.sarif
+        code=$?
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        exit 0
+    - name: Upload SARIF
+      if: inputs.sarif == 'true'
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: onscreenonly.sarif
+        category: onscreenonly
+    - name: Result
+      shell: bash
+      env:
+        CODE: ${{ steps.scan.outputs.exit-code }}
+        FAIL_ON_ERROR: ${{ inputs.fail-on-error }}
+      run: |
+        if [ "$CODE" = "1" ]; then echo "::error::onscreenonly found hidden prompt injection"; exit 1; fi
+        if [ "$CODE" = "2" ] && [ "$FAIL_ON_ERROR" = "true" ]; then echo "::error::onscreenonly could not scan every page"; exit 1; fi
+        if [ "$CODE" = "3" ]; then echo "::error::onscreenonly: bad input"; exit 1; fi
+        exit 0

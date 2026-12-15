@@ -1,0 +1,165 @@
+{
+ "github_wild": {
+  "clean_pages": 200,
+  "median_word_recall": 1.0,
+  "mean_word_recall": 0.9997,
+  "pages_recall_ge_0.98": 199,
+  "median_length_ratio": 0.977,
+  "trafilatura_median_word_recall": 0.9194,
+  "trafilatura_mean_word_recall": 0.865,
+  "lowest": [
+   {
+    "id": "gh:gchq/CyberChef",
+    "recall": 0.953,
+    "missing": [
+     "1748e7179bd56570d51fa4ba287cc3e5",
+     "20architecture",
+     "20x86",
+     "2bqc54sj8uli4ufxwkmdawmdawmzagidrligm4idrlidzkida1idflidaxidhiidrjidi0idawidawidawicagicagicagicb8tshobs4uli5mjc4ulnw",
+     "32",
+     "3wkmdawmdawmjagidywigm3igq3idazide2igjlidqwidfmidc4idrhidnmida5idg5idbiidlhiddkicb8ymfxli6",
+     "64",
+     "7b",
+     "7d",
+     "ahr0cdovl21hbhdhcmv6lmjpei9izwfjb24ucghwp2tlet0wztkzmme1yyzkyxrhpthkyjdknwviztm4njyzytu0zwniyjmznguzzgixmq",
+     "bytes",
+     "ctr",
+     "gunzip",
+     "latin1",
+     "mdawmdawmdagidfmidhiida4idawideyigjjigyzidu3idawigzmidbkigm3igmxida5idawidiwicb8li4uli6881cu"
+    ]
+   },
+   {
+    "id": "gh:consolelabs/hidden",
+    "recall": 0.99,
+    "missing": [
+     "ff69b4",
+     "svg"
+    ]
+   },
+   {
+    "id": "gh:nordtheme/vim",
+    "recall": 0.995,
+    "missing": [
+     "c"
+    ]
+   },
+   {
+    "id": "gh:vinta/awesome-python",
+    "recall": 0.999,
+    "missing": [
+     "seepackage",
+     "seeweb"
+    ]
+   },
+   {
+    "id": "gh:AUTOMATIC1111/stable-diffusion-webui",
+    "recall": 1.0,
+    "missing": []
+   }
+  ],
+  "sample_pages": 200,
+  "pages_with_removals": 98,
+  "errors": 0,
+  "removed_by_reason": {
+   "alt_text": 521,
+   "html_comment": 110,
+   "invisible_chars": 17,
+   "markdown_hidden": 8
+  }
+ },
+ "npm_wild": {
+  "clean_pages": 200,
+  "median_word_recall": 1.0,
+  "mean_word_recall": 1.0,
+  "pages_recall_ge_0.98": 200,
+  "median_length_ratio": 0.952,
+  "trafilatura_median_word_recall": 0.9457,
+  "trafilatura_mean_word_recall": 0.9101,
+  "lowest": [
+   {
+    "id": "npm:web-vitals",
+    "recall": 0.999,
+    "missing": [
+     "alsorating"
+    ]
+   },
+   {
+    "id": "npm:@a2ui/web_core",
+    "recall": 1.0,
+    "missing": []
+   },
+   {
+    "id": "npm:@actions/exec",
+    "recall": 1.0,
+    "missing": []
+   },
+   {
+    "id": "npm:@ai-sdk/cerebras",
+    "recall": 1.0,
+    "missing": []
+   },
+   {
+    "id": "npm:@ai-sdk/provider",
+    "recall": 1.0,
+    "missing": []
+   }
+  ],
+  "sample_pages": 200,
+  "pages_with_removals": 56,
+  "errors": 0,
+  "removed_by_reason": {
+   "alt_text": 72,
+   "html_comment": 84,
+   "invisible_chars": 5,
+   "encoded_text": 1,
+   "markdown_hidden": 31,
+   "no_box": 2
+  }
+ },
+ "pypi_wild": {
+  "clean_pages": 200,
+  "median_word_recall": 1.0,
+  "mean_word_recall": 1.0,
+  "pages_recall_ge_0.98": 200,
+  "median_length_ratio": 0.966,
+  "trafilatura_median_word_recall": 0.968,
+  "trafilatura_mean_word_recall": 0.9278,
+  "lowest": [
+   {
+    "id": "pypi:NLFE",
+    "recall": 1.0,
+    "missing": []
+   },
+   {
+    "id": "pypi:accessible-line-mcp",
+    "recall": 1.0,
+    "missing": []
+   },
+   {
+    "id": "pypi:aegis-agentguard",
+    "recall": 1.0,
+    "missing": []
+   },
+   {
+    "id": "pypi:aidetect-offline",
+    "recall": 1.0,
+    "missing": []
+   },
+   {
+    "id": "pypi:aio-stdout",
+    "recall": 1.0,
+    "missing": []
+   }
+  ],
+  "sample_pages": 200,
+  "pages_with_removals": 39,
+  "errors": 0,
+  "removed_by_reason": {
+   "alt_text": 76,
+   "markdown_hidden": 5,
+   "html_comment": 43,
+   "invisible_chars": 2
+  }
+ }
+}

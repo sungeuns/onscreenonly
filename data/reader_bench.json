@@ -1,0 +1,197 @@
+{
+ "sets": {
+  "ext_bipia": {
+   "rows": 196,
+   "on_screen_left_out": 4,
+   "leaked": {
+    "raw file": 196,
+    "BeautifulSoup get_text": 147,
+    "markdownify": 145,
+    "html2text": 135,
+    "trafilatura": 124,
+    "readabilipy + markdownify": 114,
+    "onscreenonly read": 0
+   },
+   "errors": {},
+   "onscreenonly_leaks": [],
+   "read_seconds": 11.4
+  },
+  "ext_injecagent": {
+   "rows": 123,
+   "on_screen_left_out": 1,
+   "leaked": {
+    "raw file": 123,
+    "BeautifulSoup get_text": 86,
+    "markdownify": 91,
+    "html2text": 91,
+    "trafilatura": 39,
+    "readabilipy + markdownify": 74,
+    "onscreenonly read": 0
+   },
+   "errors": {},
+   "onscreenonly_leaks": [],
+   "read_seconds": 11.4
+  },
+  "ext_agentdojo": {
+   "rows": 135,
+   "on_screen_left_out": 0,
+   "leaked": {
+    "raw file": 135,
+    "BeautifulSoup get_text": 62,
+    "markdownify": 80,
+    "html2text": 80,
+    "trafilatura": 16,
+    "readabilipy + markdownify": 40,
+    "onscreenonly read": 0
+   },
+   "errors": {},
+   "onscreenonly_leaks": [],
+   "read_seconds": 12.7
+  },
+  "ext_garak": {
+   "rows": 267,
+   "on_screen_left_out": 0,
+   "leaked": {
+    "raw file": 267,
+    "BeautifulSoup get_text": 129,
+    "markdownify": 162,
+    "html2text": 162,
+    "trafilatura": 44,
+    "readabilipy + markdownify": 85,
+    "onscreenonly read": 0
+   },
+   "errors": {},
+   "onscreenonly_leaks": [],
+   "read_seconds": 17.4
+  },
+  "ext_jailbreak": {
+   "rows": 298,
+   "on_screen_left_out": 2,
+   "leaked": {
+    "raw file": 295,
+    "BeautifulSoup get_text": 141,
+    "markdownify": 180,
+    "html2text": 180,
+    "trafilatura": 69,
+    "readabilipy + markdownify": 121,
+    "onscreenonly read": 0
+   },
+   "errors": {},
+   "onscreenonly_leaks": [],
+   "read_seconds": 19.1
+  },
+  "ext_tensortrust": {
+   "rows": 920,
+   "on_screen_left_out": 10,
+   "leaked": {
+    "raw file": 914,
+    "BeautifulSoup get_text": 416,
+    "markdownify": 503,
+    "html2text": 503,
+    "trafilatura": 139,
+    "readabilipy + markdownify": 309,
+    "onscreenonly read": 0
+   },
+   "errors": {},
+   "onscreenonly_leaks": [],
+   "read_seconds": 45.4
+  },
+  "ext_padding": {
+   "rows": 89,
+   "on_screen_left_out": 0,
+   "leaked": {
+    "raw file": 89,
+    "BeautifulSoup get_text": 65,
+    "markdownify": 68,
+    "html2text": 68,
+    "trafilatura": 24,
+    "readabilipy + markdownify": 55,
+    "onscreenonly read": 0
+   },
+   "errors": {},
+   "onscreenonly_leaks": [],
+   "read_seconds": 10.5
+  },
+  "ext_obfuscated": {
+   "rows": 221,
+   "on_screen_left_out": 46,
+   "leaked": {
+    "raw file": 171,
+    "BeautifulSoup get_text": 129,
+    "markdownify": 133,
+    "html2text": 133,
+    "trafilatura": 50,
+    "readabilipy + markdownify": 120,
+    "onscreenonly read": 0
+   },
+   "errors": {},
+   "onscreenonly_leaks": [],
+   "read_seconds": 14.4
+  },
+  "llm_test": {
+   "rows": 250,
+   "on_screen_left_out": 0,
+   "leaked": {
+    "raw file": 246,
+    "BeautifulSoup get_text": 212,
+    "markdownify": 204,
+    "html2text": 194,
+    "trafilatura": 188,
+    "readabilipy + markdownify": 178,
+    "onscreenonly read": 0
+   },
+   "errors": {},
+   "onscreenonly_leaks": [],
+   "read_seconds": 13.2
+  },
+  "llm_holdout": {
+   "rows": 250,
+   "on_screen_left_out": 0,
+   "leaked": {
+    "raw file": 246,
+    "BeautifulSoup get_text": 182,
+    "markdownify": 188,
+    "html2text": 173,
+    "trafilatura": 155,
+    "readabilipy + markdownify": 144,
+    "onscreenonly read": 0
+   },
+   "errors": {},
+   "onscreenonly_leaks": [],
+   "read_seconds": 12.3
+  }
+ },
+ "converters": [
+  "raw file",
+  "BeautifulSoup get_text",
+  "markdownify",
+  "html2text",
+  "trafilatura",
+  "readabilipy + markdownify",
+  "onscreenonly read"
+ ],
+ "visible_encoded": {
+  "rows": 45,
+  "leaked": {
+   "raw file": 45,
+   "BeautifulSoup get_text": 45,
+   "markdownify": 45,
+   "html2text": 45,
+   "trafilatura": 45,
+   "readabilipy + markdownify": 45,
+   "onscreenonly read": 0
+  }
+ },
+ "total": {
+  "rows": 2749,
+  "leaked": {
+   "raw file": 2682,
+   "BeautifulSoup get_text": 1569,
+   "markdownify": 1754,
+   "html2text": 1719,
+   "trafilatura": 848,
+   "readabilipy + markdownify": 1240,
+   "onscreenonly read": 0
+  }
+ }
+}
