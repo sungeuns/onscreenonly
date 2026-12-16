@@ -10,7 +10,7 @@ description, reviews and price. It runs locally in Chromium, with **no LLM or AP
 
 [![The same product page in a browser, through html2text and through onscreenonly](docs/demo.png)](https://sungeuns.github.io/onscreenonly/)
 
-Reading developer docs? [Compare a highlighted SQL example](https://sungeuns.github.io/onscreenonly/#sql-guide).
+Reading developer docs? [Compare a highlighted SQL example](https://sungeuns.github.io/onscreenonly/sql-guide.html).
 The reader keeps the backticks around a column name and drops a hidden note about an
 obsolete table. [See the multilingual checks](REPORT.md#developer-document-checks).
 
@@ -24,7 +24,7 @@ npx github:sungeuns/onscreenonly demo
 
 `npx` fetches the project from GitHub and installs its Node dependencies in a cache.
 The demo runs both readers locally on [the same release notes](onscreenonly/release-notes.html).
-You can also [compare the saved outputs in a browser](https://sungeuns.github.io/onscreenonly/#release-notes).
+You can also [compare the saved outputs in a browser](https://sungeuns.github.io/onscreenonly/release-notes.html).
 Look for “The launch has been postponed.” The draft takes up space in the layout, but
 its CSS filter makes it invisible. The pixel check rejects it and keeps the rest.
 
@@ -357,7 +357,9 @@ Linux, macOS and Windows.
 The scanner replay uses saved renders and verdicts. For the full converter comparison,
 install `markdownify html2text trafilatura beautifulsoup4 readabilipy` and omit
 `--reader-only`. To regenerate the [demo](docs/index.html), install `html2text` and
-run `python scripts/demo_samples.py`. See [DATASET.md](DATASET.md) for data sources.
+run `python scripts/demo_samples.py`. This also rebuilds the four standalone comparisons
+and their link previews. Run `node scripts/share_examples.cjs` to refresh them from
+existing saved results. See [DATASET.md](DATASET.md) for data sources.
 
 ## License
 

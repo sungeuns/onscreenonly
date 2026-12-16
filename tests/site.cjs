@@ -42,7 +42,9 @@ async function check(browser) {
     await page.locator('#share-example').click();
     const hash = '#' + await button.getAttribute('id');
     assert.equal(new URL(page.url()).hash, hash);
-    assert.equal(await page.evaluate(() => window.lastCopy), url + hash);
+    const copied = await page.evaluate(() => window.lastCopy);
+    assert.equal(copied, new URL(hash.slice(1) + '.html', url).href);
+    await checkShared(browser, copied, sample, url + hash, page);
     await page.getByRole('button', {name: 'View source'}).click();
     const source = page.locator('#source-text');
     assert.ok(await source.isVisible());
@@ -113,7 +115,7 @@ async function check(browser) {
   await page.locator('#share-example').click();
   const manual = page.locator('#example-url');
   assert.ok(await manual.isVisible());
-  assert.equal(await manual.inputValue(), url + '#release-notes');
+  assert.equal(await manual.inputValue(), new URL('release-notes.html', url).href);
   assert.equal(await manual.evaluate(el => el.selectionEnd - el.selectionStart), (await manual.inputValue()).length);
   await page.locator('#desk-lamp').click();
   assert.ok(await manual.isHidden());
@@ -122,8 +124,39 @@ async function check(browser) {
   await fallback.goto(url);
   assert.ok(await fallback.locator('#fallback').isVisible());
   assert.ok(await fallback.locator('#interactive').isHidden());
+  assert.deepEqual(await fallback.locator('#fallback .examples a').allTextContents(), samples.map(s => s.label));
   assert.equal(await fallback.locator('.agent pre:visible').count(), 4);
   assert.equal(await fallback.locator('.steps button').count(), 0);
+}
+
+async function checkShared(browser, copied, sample, interactive, original) {
+  const page = await browser.newPage({javaScriptEnabled: false, offline: true});
+  await page.goto(copied);
+  const filename = path.basename(copied);
+  const canonical = 'https://sungeuns.github.io/onscreenonly/' + filename;
+  const meta = key => page.locator('meta[property="og:' + key + '"]').getAttribute('content');
+  assert.equal(await meta('url'), canonical);
+  assert.equal(await meta('title'), await page.title());
+  assert.equal(await meta('description'), await page.locator('.intro').textContent());
+  assert.ok((await page.title()).includes(await page.locator('h1').textContent()));
+  assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'), canonical);
+  assert.equal(await meta('image'), canonical.replace('.html', '.png'));
+  const png = readFileSync(path.resolve(__dirname, '../docs', filename.replace('.html', '.png')));
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630]);
+  for (const id of ['plain', 'markdown', 'removed', 'pixels']) {
+    assert.equal(await page.locator('#' + id).textContent(), await original.locator('#' + id).textContent());
+  }
+  assert.equal(await page.locator('script, iframe, pre :not(mark)').count(), 0);
+  assert.equal(await page.locator('details pre').textContent(), sample.source);
+  assert.equal(await page.locator('.examples [aria-current]').textContent(), sample.label);
+  assert.equal(await page.locator('.star').getAttribute('href'), 'https://github.com/sungeuns/onscreenonly');
+  assert.equal(new URL(await page.locator('.actions .link').getAttribute('href'), copied).href, interactive);
+  await page.locator('summary').click();
+  for (const width of [320, 768, 1366]) {
+    await page.setViewportSize({width, height: 860});
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
+  await page.close();
 }
 
 async function main() {
