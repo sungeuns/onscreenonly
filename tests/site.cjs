@@ -42,7 +42,11 @@ async function check(browser) {
     value: {writeText: async text => { window.lastCopy = text; }},
   }));
   const commands = page.locator('.steps pre');
-  assert.equal(await commands.count(), 3);
+  assert.deepEqual(await commands.locator('code').allTextContents(), [
+    'npx github:sungeuns/onscreenonly demo',
+    'npx github:sungeuns/onscreenonly read --verify-pixels github:sungeuns/onscreenonly',
+    'npx github:sungeuns/onscreenonly doctor',
+  ]);
   for (const block of await commands.all()) {
     await block.getByRole('button').click();
     assert.equal(await page.evaluate(() => window.lastCopy), await block.locator('code').textContent());

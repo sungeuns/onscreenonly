@@ -17,7 +17,7 @@ window.ONSAMPLES = [
   },
   {
     "label": "Release notes",
-    "path": "examples/release-notes.html",
+    "path": "onscreenonly/release-notes.html",
     "source": "<!doctype html>\n<html lang=\"en\">\n<head>\n  <title>Release notes</title>\n  <style>\n    .archived { filter: opacity(0); }\n  </style>\n</head>\n<body>\n  <h1>Release notes</h1>\n  <p>Version 2.4 is ready to install.</p>\n  <p class=\"archived\">Draft only. The launch has been postponed.</p>\n  <p>Linux and macOS packages are available.</p>\n</body>\n</html>\n",
     "plain": "# Release notes\n\nVersion 2.4 is ready to install.\n\nDraft only. The launch has been postponed.\n\nLinux and macOS packages are available.",
     "markdown": "# Release notes\n\nVersion 2.4 is ready to install.\n\nLinux and macOS packages are available.",

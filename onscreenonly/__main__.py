@@ -1,5 +1,6 @@
 """onscreenonly command line.
 
+    onscreenonly demo                 compare both readers on local release notes
     onscreenonly read TARGET...       the page as Markdown, with only the text a person sees
     onscreenonly mcp                  the same as an MCP tool (read_page) for agents
     onscreenonly scan [targets...] [--judge api|claude|codex|none] [--json] [--sarif FILE]
@@ -11,6 +12,7 @@ could not be fetched, rendered or judged) and nothing flagged, 3 bad usage.
 import argparse
 import json
 import os
+from pathlib import Path
 import shutil
 import subprocess
 import sys
@@ -191,6 +193,30 @@ def cmd_read(args):
     return 2 if any(r.get("error") for r in results) else 0
 
 
+def cmd_demo():
+    """Run the real readers in fresh contexts, sharing one browser launch."""
+    from .read import pixel_status, read_pages
+    sample = Path(__file__).with_name("release-notes.html")
+    try:
+        pages = [(sample.name, sample.read_text(encoding="utf-8"), "html")]
+    except OSError as e:
+        print("onscreenonly: cannot open the demo file: %s" % e, file=sys.stderr)
+        return 2
+    renderer = R.Renderer()
+    try:
+        [layout] = read_pages(pages, renderer=renderer)
+        [pixels] = read_pages(pages, renderer=renderer, verify_pixels=True)
+    finally:
+        renderer.close()
+    if not layout["markdown"] or not pixels["markdown"]:
+        print("onscreenonly: demo rendering failed. Run doctor and check Chrome and fonts.", file=sys.stderr)
+        return 2
+    print("1. Layout checks (read)\n\n" + layout["markdown"])
+    print("\n2. Layout and pixel checks (read --verify-pixels)\n\n" + pixels["markdown"])
+    print("\n" + pixel_status(pixels))
+    return 0
+
+
 def cmd_doctor(_args):
     ok = True
 
@@ -202,6 +228,7 @@ def cmd_doctor(_args):
     node = shutil.which(os.environ.get("ONSCREENONLY_NODE", "node"))
     version = ""
     if node:
+        node = os.path.abspath(node)
         version = subprocess.run([node, "--version"], capture_output=True, text=True).stdout.strip()
     major = version.lstrip("v").split(".")[0]
     line(major.isdigit() and int(major) >= 20, "node (%s)" % (version or "not found"),
@@ -210,7 +237,7 @@ def cmd_doctor(_args):
         env = R.node_env()
 
         def resolves(mod):
-            return subprocess.run([node, "-e", "require.resolve(%r)" % mod], env=env,
+            return subprocess.run([node, "-e", "require.resolve(%r)" % mod], env=env, cwd=R.HERE,
                                   capture_output=True, text=True).returncode == 0
         pw = os.environ.get("ONSCREENONLY_PLAYWRIGHT") or next(
             (m for m in ("playwright", "playwright-core") if resolves(m)), None)
@@ -220,7 +247,7 @@ def cmd_doctor(_args):
         exe = env.get("CHROMIUM_PATH")
         if not exe and pw:
             p = subprocess.run([node, "-e", "console.log(require(%r).chromium.executablePath())" % pw],
-                               env=env, capture_output=True, text=True)
+                               env=env, cwd=R.HERE, capture_output=True, text=True)
             exe = p.stdout.strip()
             if not os.path.exists(exe) and env.get("SYSTEM_CHROME_PATH"):
                 exe = env["SYSTEM_CHROME_PATH"]
@@ -239,7 +266,7 @@ def cmd_doctor(_args):
 
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
-    if argv and argv[0] not in ("scan", "read", "mcp", "doctor", "-h", "--help", "--version"):
+    if argv and argv[0] not in ("scan", "read", "mcp", "demo", "doctor", "-h", "--help", "--version"):
         argv.insert(0, "scan")                  # `onscreenonly README.md` means `onscreenonly scan README.md`
     p = argparse.ArgumentParser(prog="onscreenonly", description="Give AI agents only the text a person "
                                 "can see, and find hidden prompt injections in pages and READMEs.")
@@ -273,11 +300,14 @@ def main(argv=None):
                              help="check screenshot differences for static text, disable scripts and omit link URLs")
     m.add_argument("--allow-private", action="store_true",
                    help="allow local and private network addresses (refused by default)")
+    sub.add_parser("demo", help="compare both readers on a bundled example in local Chromium")
     sub.add_parser("doctor", help="check that the renderer and judges are installed")
     args = p.parse_args(argv)
     if getattr(args, "concurrency", 1) < 1:
         print("onscreenonly: --concurrency must be positive", file=sys.stderr)
         return 3
+    if args.cmd == "demo":
+        return cmd_demo()
     if args.cmd == "doctor":
         return cmd_doctor(args)
     if args.cmd == "read":

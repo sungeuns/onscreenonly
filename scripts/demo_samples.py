@@ -11,17 +11,16 @@ sys.path.insert(0, str(ROOT))
 from onscreenonly.read import read_pages
 from onscreenonly.render import node_env
 
-SAMPLES = [("Desk lamp", "hidden-injection.html"), ("Release notes", "release-notes.html"),
-           ("Package README", "package.md")]
+SAMPLES = [("Desk lamp", "examples/hidden-injection.html"), ("Release notes", "onscreenonly/release-notes.html"),
+           ("Package README", "examples/package.md")]
 
 
-def sample(label, filename, page):
+def sample(label, path, page):
     if page.get("error") or not page.get("markdown"):
-        raise ValueError("could not render " + filename)
-    path = "examples/" + filename
+        raise ValueError("could not render " + path)
     source = (ROOT / path).read_text(encoding="utf-8")
     html = source
-    if filename.endswith(".md"):
+    if path.endswith(".md"):
         command = ("const md=require('markdown-it')({html:true});"
                    "process.stdout.write(md.render(require('fs').readFileSync(0,'utf8')))")
         html = subprocess.run(["node", "-e", command], input=source, text=True, capture_output=True,
@@ -33,7 +32,7 @@ def sample(label, filename, page):
 
 
 def main():
-    pages = [(name, (ROOT / "examples" / name).read_text(encoding="utf-8"),
+    pages = [(name, (ROOT / name).read_text(encoding="utf-8"),
               "md" if name.endswith(".md") else "html") for _, name in SAMPLES]
     results = read_pages(pages, verify_pixels=True)
     samples = [sample(label, name, page) for (label, name), page in zip(SAMPLES, results)]

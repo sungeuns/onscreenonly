@@ -10,21 +10,18 @@ description, reviews and price. It runs locally in Chromium, with **no LLM or AP
 
 [![The same product page in a browser, through html2text and through onscreenonly](docs/demo.png)](https://sungeuns.github.io/onscreenonly/)
 
-## Try it on a local example
+## Try it in one command
 
-With Python 3.9+, Node.js 20+ and a recent Chrome, Chromium or Edge installed, run these
-commands from a terminal. No Python packages are required for this example.
+Run this in a terminal with Python 3.9+, Node.js 20+, Git and a recent Chrome, Chromium or Edge.
 
 ```sh
-git clone https://github.com/sungeuns/onscreenonly.git
-cd onscreenonly
-npm ci --ignore-scripts
-python3 -m onscreenonly read --verify-pixels examples/release-notes.html
+npx github:sungeuns/onscreenonly demo
 ```
 
-The [source](examples/release-notes.html) contains a draft announcement that takes up
-space in the layout but contributes no visible text. Try the same command without
-`--verify-pixels` to see the difference. With the option enabled, stdout contains only:
+`npx` fetches the project from GitHub and installs its Node dependencies in a cache.
+The demo runs both readers locally on [the same release notes](onscreenonly/release-notes.html).
+Look for “The launch has been postponed.” The draft takes up space in the layout, but
+its CSS filter makes it invisible. The pixel check rejects it and keeps the rest.
 
 ```markdown
 # Release notes
@@ -34,7 +31,15 @@ Version 2.4 is ready to install.
 Linux and macOS packages are available.
 ```
 
-On stderr the reader reports one removal. Add `--json` to see the counts in the result.
+Try your own file or check your setup with the same launcher.
+
+```sh
+npx github:sungeuns/onscreenonly read --verify-pixels README.md
+npx github:sungeuns/onscreenonly doctor
+```
+
+`read` writes Markdown to stdout and the removal summary to stderr. Add `--json` for
+structured output. In a clone, run `npm ci --ignore-scripts` and `npm run demo`.
 
 | Choose | When to use it | Trade-off |
 | --- | --- | --- |
@@ -48,13 +53,14 @@ cannot decide whether taking an action on someone else's instructions is safe.
 
 ## Install
 
-To use the command outside the clone, run the following in a Python virtual environment.
+For a persistent installation, run the following in a Python virtual environment.
 Use the current GitHub source for pixel checks. The original v0.0.1 tag predates them.
 
 ```sh
 python -m pip install "git+https://github.com/sungeuns/onscreenonly"
 npm install --prefix ~/.cache/onscreenonly/node playwright-core@1.66.0 markdown-it@14.3.4
 onscreenonly doctor
+onscreenonly demo
 ```
 
 Set `ONSCREENONLY_CHROMIUM` to a browser executable if auto-detection fails. To install
@@ -72,6 +78,8 @@ for isolated environments. The optional judges listed by `doctor` are unnecessar
 Run the stdio server in either mode. Pixel checking is a server setting and applies to every
 call in that session. Restart without the flag for the regular reader.
 
+With the persistent installation above, add the server to Claude Code.
+
 ```sh
 claude mcp add onscreenonly -- onscreenonly mcp --verify-pixels
 ```
@@ -87,6 +95,13 @@ For clients with JSON configuration, use this entry.
     }
   }
 }
+```
+
+You can also launch the server with `npx`. For unattended use, review the source and
+replace `COMMIT_SHA` with that commit’s full hash before allowing automatic installation.
+
+```sh
+npx --yes github:sungeuns/onscreenonly#COMMIT_SHA mcp --verify-pixels
 ```
 
 The `read_page` tool accepts an HTTP(S) URL, `github:owner/repo[@ref]`, `npm:package`

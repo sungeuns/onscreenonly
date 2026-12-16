@@ -215,22 +215,20 @@
       </div>
       <div class="steps">
         <article>
-          <h3>Install &amp; check</h3>
-          <p>Run these commands in a Python virtual environment.</p>
+          <h3>Run the demo</h3>
+          <p>Compare both readers on the bundled release notes. Look for the hidden draft in the first output.</p>
         </article>
-        <pre><code>pip install 'git+https://github.com/sungeuns/onscreenonly'
-npm install --prefix ~/.cache/onscreenonly/node playwright-core@1.66.0 markdown-it@14.3.4
-onscreenonly doctor</code></pre>
+        <pre><code>npx github:sungeuns/onscreenonly demo</code></pre>
         <article>
-          <h3>Read a page</h3>
-          <p>Run from the root of the <a href="https://github.com/sungeuns/onscreenonly/tree/main/examples">cloned repository</a>, or replace the example path with your own file.</p>
+          <h3>Read a README</h3>
+          <p>Try this project’s public README, or replace the GitHub target with a file on your computer.</p>
         </article>
-        <pre><code>onscreenonly read --verify-pixels examples/hidden-injection.html</code></pre>
+        <pre><code>npx github:sungeuns/onscreenonly read --verify-pixels github:sungeuns/onscreenonly</code></pre>
         <article>
-          <h3>Connect an agent</h3>
-          <p>Use this as your MCP server command. It enables pixel checks for each <code>read_page</code> call. <a href="https://github.com/sungeuns/onscreenonly#use-it-from-your-agent-mcp">MCP setup</a></p>
+          <h3>Check your setup</h3>
+          <p>Verify browser detection before connecting an agent. See the <a href="https://github.com/sungeuns/onscreenonly#use-it-from-your-agent-mcp">MCP setup</a> for a persistent install.</p>
         </article>
-        <pre><code>onscreenonly mcp --verify-pixels</code></pre>
+        <pre><code>npx github:sungeuns/onscreenonly doctor</code></pre>
       </div>
       <p class="sr" id="copy-status" role="status"></p>
     </section>

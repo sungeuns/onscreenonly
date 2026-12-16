@@ -260,7 +260,7 @@ The [pixel check sample](data/reader-pixels-sample.json) used the first five eli
 of each set. All 50 raw inputs matched. The reader had 0 matches, 0 empty outputs and 0
 errors. This is a smoke test. The sample is small, ordered, and drawn from cases that the
 default reader already passed. It cannot establish a lower error rate. The local
-[release notes example](examples/release-notes.html) illustrates a difference between the
+[release notes example](onscreenonly/release-notes.html) illustrates a difference between the
 modes. The regular reader kept a transparent draft paragraph and pixel checking dropped
 it while preserving both visible paragraphs and the heading.
 
