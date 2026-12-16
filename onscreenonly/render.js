@@ -697,10 +697,12 @@ async function readOne(browser, item, state) {
   // Keep the original viewport on oversized inputs. A height media query
   // can shorten the page when resized. The pixel pass checks the final
   // layout and fails if any of the document still extends below it.
-  const limit = item.verifyPixels && markdown && h <= 32000 ? 32000 : 16000;
+  const longMarkdown = item.verifyPixels && markdown && process.env.ONSCREENONLY_LONG_MARKDOWN === '1';
+  const maxHeight = longMarkdown ? 48000 : 32000;
+  const limit = item.verifyPixels && markdown && h <= maxHeight ? maxHeight : 16000;
   await p.setViewportSize({ width: 1280, height: Math.max(900, Math.min(h || 900, limit)) });
   const r = item.verifyPixels
-    ? await inWorld(p, (evaluate, cdp) => require('./pixels')(p, evaluate, cdp, humanView))
+    ? await inWorld(p, (evaluate, cdp) => require('./pixels')(p, evaluate, cdp, humanView, longMarkdown))
     : await isolatedEval(p, humanView, { read: true, base: item.base || '' });
   if (mdHidden.length) r.removed.markdown_hidden = (r.removed.markdown_hidden || 0) + mdHidden.length;
   return Object.assign({ id: item.id }, r);

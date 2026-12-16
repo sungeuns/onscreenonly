@@ -12,6 +12,22 @@ VALID = {"id": "0", "title": "", "markdown": "Article", "removed": {},
          "pixels": {"checked": 1, "rejected": 0}}
 
 
+@pytest.fixture(autouse=True)
+def default_limits(monkeypatch):
+    monkeypatch.delenv("ONSCREENONLY_LONG_MARKDOWN", raising=False)
+
+
+def test_pixel_worker_limits(monkeypatch):
+    workers = []
+    monkeypatch.setattr(read, "render", lambda items, **kw: workers.append(kw["concurrency"]))
+    for setting in ("0", "true", "1"):
+        monkeypatch.setenv("ONSCREENONLY_LONG_MARKDOWN", setting)
+        for concurrency in (0, 4):
+            read.read_pages([], concurrency=concurrency, verify_pixels=True)
+        read.read_pages([], concurrency=4)
+    assert workers == [1, 2, 4, 1, 2, 4, 1, 1, 4]
+
+
 @pytest.mark.parametrize("reply", [
     None, [], {}, {"markdown": "unchecked"}, dict(VALID, pixels={"checked": 0, "rejected": 0}),
     dict(VALID, removed={"pixel_unverified": 1}, pixels={"checked": 1, "rejected": 1}),
@@ -191,6 +207,64 @@ def test_pixel_height_limits_and_resize_recovery(renderer):
     [normal] = read.read_pages([("long", too_tall, "md")], renderer=renderer)
     assert normal["markdown"] == "Top"
     assert check(renderer, "# Still usable", "md")["markdown"] == "# Still usable"
+
+
+@pytest.fixture
+def long_renderer(renderer, monkeypatch):
+    # Keep the default renderer running with its original environment.
+    renderer.warm()
+    monkeypatch.setenv("ONSCREENONLY_LONG_MARKDOWN", "1")
+    engine = Renderer(concurrency=1)
+    try:
+        yield engine
+    finally:
+        engine.close()
+
+
+def test_in_viewport_edges_and_fixed_text(renderer, long_renderer):
+    source = """<style>body{height:5400px;margin:0}
+        p{position:absolute;margin:0;font:18px/24px monospace}
+        </style>
+<p style="position:fixed;top:0;left:0">Pinned</p>
+<p style="right:0;top:1790px">Right</p>
+<p style="left:0;bottom:0">Bottom</p>
+<p style="right:0;bottom:0;filter:opacity(0)">Draft</p>"""
+    out = check(long_renderer, source, "md")
+    assert out == check(renderer, source, "md")
+    assert out["markdown"] == "Pinned\n\nRight\n\nBottom"
+    assert out["pixels"] == {"checked": 4, "rejected": 1}
+    assert out["removed"] == {"pixel_unverified": 1}
+
+
+def test_long_markdown_limits_and_reuse(renderer, long_renderer, monkeypatch):
+    # Each line is a separate node. No line wraps at 1280 px.
+    line = "<div>" + "X " * 60 + "</div>"
+    dense = "<main style='font:16px/20px monospace'>" + line * 400 + "</main>"
+    tall = ("<style>body{margin:0;height:48000px}p{position:absolute;margin:0;bottom:0}</style>\n\n"
+            "<p>Last line</p><p style='right:0;filter:opacity(0)'>Draft</p>")
+
+    def fails(engine, source, kind="md"):
+        [out] = read.read_pages([("test", source, kind)], verify_pixels=True, renderer=engine)
+        assert out.get("error") == "pixel verification failed" and not out["markdown"]
+
+    fails(renderer, dense)
+    fails(renderer, tall)
+    assert check(long_renderer, dense, "md")["markdown"].count("X") == 24000
+    fails(long_renderer, dense + "\n\nMore")
+    fails(long_renderer, dense, "html")
+    fails(long_renderer, tall, "html")
+    fails(long_renderer, tall.replace("48000", "48001"))
+    for kind in ("md", "text"):
+        out = check(long_renderer, tall, kind)
+        assert out["markdown"] == "Last line"
+        assert out["pixels"] == {"checked": 2, "rejected": 1}
+
+    monkeypatch.setattr(mcp, "resolve", lambda *a, **kw: [("test", tall, "md")])
+    args = {"url": "github:example/docs", "long_markdown": True}
+    with pytest.raises(TargetError, match="pixel verification failed"):
+        mcp.read_page(args, renderer=renderer, verify_pixels=True)
+    assert "Last line" in mcp.read_page(args, renderer=long_renderer, verify_pixels=True)
+    assert check(long_renderer, "# Back", "md")["markdown"] == "# Back"
 
 
 def test_node_launch_error(monkeypatch, capsys, tmp_path):
