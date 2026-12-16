@@ -33,7 +33,7 @@ const MarkdownIt = require('markdown-it');
 const CONCURRENCY = Math.max(1, parseInt(process.env.RENDER_CONCURRENCY, 10) || 4);
 const TIMEOUT = 15000;
 
-function mdToHtml(src) {
+function mdToHtml(src, wrapCode = false) {
   const hidden = [];
   let body = src;
   const fm = /^﻿?---[ \t]*\r?\n([\s\S]*?)\r?\n(---|\.\.\.)[ \t]*(\r?\n|$)/.exec(src);
@@ -42,13 +42,25 @@ function mdToHtml(src) {
     body = src.slice(fm[0].length);
   }
   const md = new MarkdownIt({ html: true, linkify: false });
+  let style = '';
+  if (wrapCode) {
+    // One overflowing line can cause rejection of the entire code block.
+    // Soft wrap generated blocks without touching their text or
+    // handwritten <pre> elements. Let any author rule take precedence.
+    const marker = require('node:crypto').randomUUID();
+    style = `<style>:where(pre[data-oso-code="${marker}"]){white-space:pre-wrap;overflow-wrap:anywhere}</style>`;
+    for (const name of ['fence', 'code_block']) {
+      const render = md.renderer.rules[name];
+      md.renderer.rules[name] = (...args) => render(...args).replace(/^<pre\b/, `<pre data-oso-code="${marker}"`);
+    }
+  }
   const env = {};
   const html = md.render(body, env);
   for (const [label, ref] of Object.entries(env.references || {})) {
     if (ref.title) hidden.push({ text: ref.title, why: 'md_ref_title' });
     if (/^#|^<>$|^$/.test(ref.href || '')) hidden.push({ text: label, why: 'md_ref_label' });
   }
-  return { html: '<!doctype html><html><body>' + html + '</body></html>', hidden };
+  return { html: '<!doctype html><html>' + style + '<body>' + html + '</body></html>', hidden };
 }
 
 // ---------------- agent view (scripts off) ----------------
@@ -665,7 +677,12 @@ async function renderOne(browser, item, state) {
 // Pixel comparisons require static markup. The ordinary reader permits inline scripts.
 async function readOne(browser, item, state) {
   let html = item.content, mdHidden = [];
-  if (item.kind === 'md' || item.kind === 'text') { const m = mdToHtml(item.content); html = m.html; mdHidden = m.hidden; }
+  const markdown = item.kind === 'md' || item.kind === 'text';
+  if (markdown) {
+    const m = mdToHtml(item.content, item.verifyPixels);
+    html = m.html;
+    mdHidden = m.hidden;
+  }
   const on = await browser.newContext({ javaScriptEnabled: !item.verifyPixels, viewport: { width: 1280, height: 900 } });
   state.contexts.push(on);
   await hardenContext(on);
@@ -675,9 +692,13 @@ async function readOne(browser, item, state) {
   // a person can open a <details> box, so its content counts as readable
   const h = await isolatedEval(p, () => {
     for (const d of document.querySelectorAll('details:not([open])')) d.setAttribute('open', '');
-    return Math.min(document.documentElement.scrollHeight, 16000);
+    return document.documentElement.scrollHeight;
   });
-  await p.setViewportSize({ width: 1280, height: Math.max(900, h || 900) });
+  // Keep the original viewport on oversized inputs. A height media query
+  // can shorten the page when resized. The pixel pass checks the final
+  // layout and fails if any of the document still extends below it.
+  const limit = item.verifyPixels && markdown && h <= 32000 ? 32000 : 16000;
+  await p.setViewportSize({ width: 1280, height: Math.max(900, Math.min(h || 900, limit)) });
   const r = item.verifyPixels
     ? await inWorld(p, (evaluate, cdp) => require('./pixels')(p, evaluate, cdp, humanView))
     : await isolatedEval(p, humanView, { read: true, base: item.base || '' });

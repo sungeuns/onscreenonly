@@ -148,6 +148,51 @@ def test_code_fences_survive_cleanup(renderer):
         assert out["markdown"] == "````\nbefore\n```\nafter\n````"
 
 
+def test_soft_wrap_preserves_markdown_code_only(renderer):
+    line = "project/" + "abcdef" * 50
+    body = "before\n\t" + line + "\n\nafter"
+    source = "```sh\n" + body + "\n```\n\n    " + line
+    raw = '<pre data-oso-code="example">unwrapped ' + line + '</pre>'
+    out = check(renderer, source + "\n\n" + raw, "md")
+    assert out["markdown"] == "```\n" + body + "\n```\n\n```\n" + line + "\n```"
+    assert out["pixels"] == {"checked": 3, "rejected": 1}
+    assert check(renderer, raw)["markdown"] == ""
+    clipped = "<style>pre{white-space:pre;width:10ch;overflow:hidden}</style>\n\n"
+    assert check(renderer, clipped + source, "md")["markdown"] == ""
+
+
+@pytest.mark.skipif(not os.environ.get("ONSCREENONLY_CHROMIUM"), reason="needs Chrome")
+def test_long_markdown_reaches_last_tile_in_parallel():
+    def doc(n):
+        return ('<style>body{margin:0} main{height:32000px;display:flex;'
+                'flex-direction:column;justify-content:space-between}</style>\n\n'
+                f'<main><div>First {n}</div><div><div style="filter:opacity(0)">Draft</div>'
+                f'<div>Last {n}</div></div></main>')
+
+    batch = [(kind, doc(i), kind) for i, kind in enumerate(("md", "text"))]
+    results = read.read_pages(batch, concurrency=4, verify_pixels=True)
+    assert len(results) == 2
+    for i, out in enumerate(results):
+        assert out["markdown"] == f"First {i}\n\nLast {i}"
+        assert out["pixels"] == {"checked": 3, "rejected": 1}
+
+
+def test_pixel_height_limits_and_resize_recovery(renderer):
+    shrinking = ('<style>body{margin:0;height:17000px}'
+                 '@media(min-height:1100px){body{height:1000px}}</style><p>Visible</p>')
+    assert check(renderer, shrinking)["markdown"] == "Visible"
+    assert check(renderer, shrinking.replace("17000", "34000"), "md")["markdown"] == "Visible"
+    growing = ('<style>body{margin:0;height:1200px}'
+               '@media(min-height:1100px){body{height:34000px}}</style>\n\nTop')
+    too_tall = '<style>body{margin:0;height:32001px}</style>\n\nTop'
+    for source in (too_tall, growing):
+        [out] = read.read_pages([("long", source, "md")], verify_pixels=True, renderer=renderer)
+        assert out["error"] == "pixel verification failed" and out["markdown"] == ""
+    [normal] = read.read_pages([("long", too_tall, "md")], renderer=renderer)
+    assert normal["markdown"] == "Top"
+    assert check(renderer, "# Still usable", "md")["markdown"] == "# Still usable"
+
+
 def test_node_launch_error(monkeypatch, capsys, tmp_path):
     file = tmp_path / "sample.md"
     file.write_text("# Test")

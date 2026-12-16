@@ -144,8 +144,11 @@ module.exports = async function verify(page, evaluate, cdp, humanView) {
     const clip = {x: left, y: top, width: right - left, height: bottom - top, scale: 1};
     const regions = local.map(([i, l, t, r, b, id]) =>
       [i, l - left, t - top, r - left, b - top, id]);
-    const capture = async () => (await cdp.send('Page.captureScreenshot',
-      {format: 'png', clip, captureBeyondViewport: true})).data;
+    // On longer documents spend fewer CPU cycles compressing each PNG.
+    // The bytes stay local. Short pages keep the smaller encoding.
+    const capture = async () => (await cdp.send('Page.captureScreenshot', {
+      format: 'png', clip, captureBeyondViewport: true, optimizeForSpeed: height > tile,
+    })).data;
     const original = await capture();
     await evaluate(() => globalThis.pixelCheck.mask(true));
     const masked = await capture();
