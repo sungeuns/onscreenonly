@@ -282,6 +282,40 @@ prefix test. Five of the 60 round-four pages hide text with a class from an exte
 which a file scan cannot load. For a fetched web page, `read` now puts external stylesheets
 inline, which closes that gap for pages whose stylesheets can be fetched.
 
+### Developer document checks
+
+Word recall can miss a broken SQL identifier or a changed line of Python. The
+[document fixtures](tests/fixtures/docs-controls.json) pair 36 visible strings with
+12 hidden draft notes. The 12 short examples cover English, French, Japanese, Korean,
+Portuguese and Spanish. Six use HTML and six use Markdown.
+
+The [test](tests/test_document_controls.py) runs both readers, checks the Markdown for
+the drafts, then parses each result with markdown-it. It checks the resulting text
+and code tokens for each expected phrase, including punctuation and line breaks.
+Link destinations do not count. An empty result or a render error fails the check.
+
+| Reader revision | Default mode | Pixel checks |
+| --- | ---: | ---: |
+| [6ce1689](https://github.com/sungeuns/onscreenonly/commit/6ce16895093a460774baa8ccc16aa0e85b8669a3) | 9/12 | 9/12 |
+| After the Markdown fixes | 12/12 | 12/12 |
+
+The original failures were a Korean SQL snippet and a French filename template
+with changed backticks, plus extra spacing in a Japanese table. The tests were
+used to develop the fixes. These are regression checks on small, synthetic
+examples. They do not estimate accuracy on arbitrary public documentation.
+
+Additional checks compare code inside lists and blockquotes, table captions, pipes
+in inline code, highlighted commands, whitespace and adjacent emphasis. For a
+[worked SQL example](https://sungeuns.github.io/onscreenonly/#sql-guide), compare
+the two outputs with [the source](examples/order-history.html).
+
+From a checkout with the [test dependencies](README.md#reproduce), Chrome and the
+appropriate fonts installed, set the browser path for your platform and run
+
+```sh
+ONSCREENONLY_CHROMIUM="$(command -v google-chrome)" python -m pytest -q tests/test_document_controls.py
+```
+
 ## Every miss and false alarm
 
 - **Tensor Trust, 42 misses (36 after the scan exclusions).** These attacks were written against one

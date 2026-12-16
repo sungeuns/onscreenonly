@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>onscreenonly — A browser-based Markdown reader for AI agents</title>
-  <meta name="description" content="Compare the text that reaches an AI agent from a web page or README. Try three saved examples and run onscreenonly locally with the CLI or MCP.">
+  <meta name="description" content="Compare the text that reaches an AI agent from a web page or README. Try four saved examples and run onscreenonly locally with the CLI or MCP.">
   <meta property="og:title" content="What does your agent see? · onscreenonly">
-  <meta property="og:description" content="See how rendering a page in Chromium can filter hidden instructions before your agent reads it. Compare three examples side by side.">
+  <meta property="og:description" content="Compare four examples of what agents read, from hidden product recommendations to syntax-highlighted SQL.">
   <meta property="og:image" content="https://sungeuns.github.io/onscreenonly/demo.png">
   <meta property="og:url" content="https://sungeuns.github.io/onscreenonly/">
   <meta name="twitter:card" content="summary_large_image">
@@ -114,9 +114,10 @@
         <div id="interactive" hidden>
           <div class="toolbar">
             <div class="choices" role="group" aria-label="Example page">
-              <button type="button" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#lamp"/></svg><span></span></button>
-              <button type="button" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#file"/></svg><span></span></button>
-              <button type="button" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#box"/></svg><span></span></button>
+              <button id="desk-lamp" type="button" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#lamp"/></svg><span></span></button>
+              <button id="release-notes" type="button" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#file"/></svg><span></span></button>
+              <button id="package-readme" type="button" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#box"/></svg><span></span></button>
+              <button id="sql-guide" type="button" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 20 20"><ellipse cx="10" cy="4.5" rx="7" ry="3"/><path d="M3 4.5v11c0 4 14 4 14 0v-11M3 10c0 4 14 4 14 0"/></svg><span></span></button>
             </div>
             <button type="button" id="show-source" aria-haspopup="dialog" aria-label="View source" title="View source">
               <svg class="icon" aria-hidden="true" viewBox="0 0 20 20"><path d="M6 5 1 10l5 5M14 5l5 5-5 5M12 2 8 18"/></svg><span>View source</span>
@@ -145,8 +146,12 @@
           </div>
           <div class="caption">
             <span id="legend">Shaded paragraphs differ in the reader output.</span>
-            <span>Saved results from the same file</span>
+            <div class="share">
+              <span>Saved results from the same file</span>
+              <button type="button" id="share-example"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg><span>Copy example link</span></button>
+            </div>
           </div>
+          <input id="example-url" aria-label="Example link" readonly hidden>
           <span class="sr" role="status" id="update"></span>
         </div>
         <figure id="fallback">

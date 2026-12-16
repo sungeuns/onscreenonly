@@ -29,9 +29,21 @@
 
   const choices = [...document.querySelectorAll('.choices button')];
   const samples = window.ONSAMPLES;
+  const link = byId('example-url');
+  const share = byId('share-example');
+  const shareLabel = share.querySelector('span');
+  let resetShare;
   function select(index) {
     const {label, path, plain, markdown, source, removed, pixels} = samples[index];
     choices.forEach((button, i) => button.setAttribute('aria-pressed', i === index));
+    // Share just the example ID, never query parameters from an incoming URL.
+    const url = new URL(location.href);
+    url.search = '';
+    url.hash = choices[index].id;
+    link.value = url.href;
+    link.hidden = true;
+    shareLabel.textContent = 'Copy example link';
+    clearTimeout(resetShare);
     byId('filename').textContent = path;
     byId('source-text').textContent = source;
     showPlain(plain, markdown);
@@ -54,7 +66,27 @@
   if (Array.isArray(samples) && samples.length === choices.length) {
     choices.forEach((button, index) => {
       button.querySelector('span').textContent = samples[index].label;
-      button.addEventListener('click', () => select(index));
+      button.addEventListener('click', () => {
+        select(index);
+        history.replaceState(history.state, '', '#' + button.id);
+      });
+    });
+    share.addEventListener('click', async () => {
+      const target = link.value;
+      clearTimeout(resetShare);
+      try {
+        await navigator.clipboard.writeText(target);
+        if (link.value !== target) return;
+        link.hidden = true;
+        shareLabel.textContent = 'Link copied';
+        byId('update').textContent = 'Example link copied.';
+        resetShare = setTimeout(() => { shareLabel.textContent = 'Copy example link'; }, 2400);
+      } catch {
+        if (link.value !== target) return;
+        link.hidden = false;
+        link.select();
+        byId('update').textContent = 'Clipboard unavailable. Example link selected for manual copying.';
+      }
     });
     const dialog = byId('source');
     byId('show-source').addEventListener('click', () => {
@@ -64,7 +96,12 @@
     dialog.addEventListener('click', event => {
       if (event.target === dialog) dialog.close();
     });
-    select(0);
+    const selected = () => choices.findIndex(choice => '#' + choice.id === location.hash);
+    select(Math.max(0, selected()));
+    window.addEventListener('hashchange', () => {
+      const index = selected();
+      if (index >= 0) select(index);
+    });
     byId('fallback').hidden = true;
     byId('interactive').hidden = false;
   }

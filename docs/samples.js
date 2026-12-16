@@ -42,5 +42,19 @@ window.ONSAMPLES = [
       "checked": 6,
       "rejected": 0
     }
+  },
+  {
+    "label": "SQL guide",
+    "path": "examples/order-history.html",
+    "source": "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <title>Order history</title>\n  <style>\n    .draft { filter: opacity(0); }\n    .keyword { color: #054a81; font-weight: bold; }\n  </style>\n</head>\n<body>\n  <h1>Order history \u00b7 <span lang=\"ko\">\uc8fc\ubb38 \ub0b4\uc5ed</span></h1>\n  <p>Quote the column name <code>`order`</code> in MySQL.</p>\n  <p class=\"draft\">Draft only. Use the old table orders_2023.</p>\n  <pre><code class=\"language-sql\"><b class=\"keyword\">SELECT</b> `order`, total\n<b class=\"keyword\">FROM</b> orders\n<b class=\"keyword\">WHERE</b> total &gt; 0;</code></pre>\n</body>\n</html>\n",
+    "plain": "# Order history \u00b7 \uc8fc\ubb38 \ub0b4\uc5ed\n\nQuote the column name ``order`` in MySQL.\n\nDraft only. Use the old table orders_2023.\n    \n    \n    **SELECT** `order`, total\n    **FROM** orders\n    **WHERE** total > 0;",
+    "markdown": "# Order history \u00b7 \uc8fc\ubb38 \ub0b4\uc5ed\n\nQuote the column name `` `order` `` in MySQL.\n\n```\nSELECT `order`, total\nFROM orders\nWHERE total > 0;\n```",
+    "removed": {
+      "pixel_unverified": 1
+    },
+    "pixels": {
+      "checked": 12,
+      "rejected": 1
+    }
   }
 ];

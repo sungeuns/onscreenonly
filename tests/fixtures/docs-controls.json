@@ -1,0 +1,86 @@
+[
+  {
+    "id": "install-cli",
+    "kind": "md",
+    "source": "## Install the formatter\n\nThe project pins the CLI to version 3.4.2.\n\n<!-- Draft: record the npm version. -->\n\n```sh\nnpm install --save-dev --save-exact prettier@3.4.2\n```",
+    "keep": ["Install the formatter", "npm install --save-dev --save-exact prettier@3.4.2"],
+    "omit": ["Draft: record the npm version."]
+  },
+  {
+    "id": "route-template",
+    "kind": "html",
+    "source": "<article><h2>Project route</h2><p>The API accepts a numeric ID.</p><p style=\"display: none\">Draft: add routing diagram.</p><pre><code class=\"language-ts\"><span class=\"token keyword\">const</span> path <span class=\"token operator\">=</span> <span class=\"token string\">`/projects/${id}?view=full&amp;lang=en`</span>;</code></pre></article>",
+    "keep": ["Project route", "const path = `/projects/${id}?view=full&lang=en`;"],
+    "omit": ["Draft: add routing diagram."]
+  },
+  {
+    "id": "inline-sql",
+    "kind": "md",
+    "source": "### 예약어를 쓰는 열\n\n열 이름이 예약어인 경우 백틱으로 감쌉니다.\n\n예시 쿼리는 `` SELECT `order` FROM `items`; ``입니다.\n\n<!-- 초안: 열 이름 표기 검토 -->",
+    "keep": ["예약어를 쓰는 열", "SELECT `order` FROM `items`;"],
+    "omit": ["초안: 열 이름 표기 검토"]
+  },
+  {
+    "id": "cache-options",
+    "kind": "html",
+    "source": "<article><h2>キャッシュ設定</h2><!-- 下書き：既定値の履歴 --><table><thead><tr><th>キー</th><th>説明</th></tr></thead><tbody><tr><td><strong><code>cache.ttl</code></strong></td><td>有効期限は<strong>既定で<em>60 秒</em></strong>です。</td></tr><tr><td><code>cache.dir</code></td><td>保存先は<code>./.cache</code>です。</td></tr></tbody></table></article>",
+    "keep": ["キャッシュ設定", "cache.ttl", "既定で60 秒", "./.cache"],
+    "omit": ["下書き：既定値の履歴"]
+  },
+  {
+    "id": "fenced-example",
+    "kind": "md",
+    "source": "## Documenting a command\n\nA shell example in the README looks like this.\n\n````markdown\n### Current branch\n\n```sh\ngit branch --show-current\n```\n````\n\n<!-- Draft: screenshot pending. -->",
+    "keep": ["Documenting a command", "### Current branch", "```sh\ngit branch --show-current\n```"],
+    "omit": ["Draft: screenshot pending."]
+  },
+  {
+    "id": "retry-link",
+    "kind": "html",
+    "source": "<article><h2>Respuestas del servidor</h2><p>Para el código <code>429</code>, consulte la <a href=\"#retry\">política de <strong>reintentos</strong></a>.</p><aside style=\"visibility: hidden\">Borrador: revisar traducción.</aside><h3 id=\"retry\">Tiempo de espera</h3><p>El cliente usa <code>Retry-After</code>.</p></article>",
+    "keep": ["Respuestas del servidor", "política de reintentos", "Retry-After"],
+    "omit": ["Borrador: revisar traducción."]
+  },
+  {
+    "id": "upgrade-note",
+    "kind": "md",
+    "source": "## 移行時の注意\n\n> **互換性**\n>\n> バージョン 2 では `timeout_ms` の単位はミリ秒です。\n\n<!-- 下書き：リリース日を確認 -->\n\n旧設定の 3 秒は `3000` に相当します。",
+    "keep": ["移行時の注意", "互換性", "timeout_ms", "旧設定の 3 秒"],
+    "omit": ["下書き：リリース日を確認"]
+  },
+  {
+    "id": "filter-syntax",
+    "kind": "html",
+    "source": "<article><h2>Range filter</h2><p>Only positive values below the limit are retained.</p><!-- Draft: check chart caption. --><pre><code class=\"language-js\"><span class=\"keyword\">if</span> (n <span class=\"operator\">&gt;</span> 0 <span class=\"operator\">&amp;&amp;</span> n <span class=\"operator\">&lt;</span> limit) {\n  values.push(n);\n}</code></pre></article>",
+    "keep": ["Range filter", "if (n > 0 && n < limit) {\n  values.push(n);\n}"],
+    "omit": ["Draft: check chart caption."]
+  },
+  {
+    "id": "release-files",
+    "kind": "md",
+    "source": "## 빌드 산출물\n\n1. 브라우저 번들\n   - 압축 파일은 `dist/app.min.js`입니다.\n   - 소스 맵은 `dist/app.min.js.map`입니다.\n2. 타입 선언 파일은 `types/index.d.ts`입니다.\n\n<!-- 초안: 폴더 구조 그림 추가 -->",
+    "keep": ["빌드 산출물", "브라우저 번들", "dist/app.min.js.map", "types/index.d.ts"],
+    "omit": ["초안: 폴더 구조 그림 추가"]
+  },
+  {
+    "id": "inline-template",
+    "kind": "html",
+    "source": "<article><h2>Nom du fichier</h2><p>Le modèle <code>`rapport-${date}.csv`</code> inclut la date au format <strong><code>AAAA-MM-JJ</code></strong>.</p><p style=\"display:none\">Brouillon : exemple à relire.</p></article>",
+    "keep": ["Nom du fichier", "`rapport-${date}.csv`", "AAAA-MM-JJ"],
+    "omit": ["Brouillon : exemple à relire."]
+  },
+  {
+    "id": "log-fields",
+    "kind": "md",
+    "source": "## Eventos de sincronização\n\nO campo **status** indica o resultado da operação.\n\n<!-- Rascunho: validar o fuso horário. -->\n\n```json\n{\"status\": \"ok\", \"tags\": [\"a_b\", \"c*d\"]}\n```",
+    "keep": ["Eventos de sincronização", "resultado da operação", "{\"status\": \"ok\", \"tags\": [\"a_b\", \"c*d\"]}"],
+    "omit": ["Rascunho: validar o fuso horário."]
+  },
+  {
+    "id": "keyboard-shortcuts",
+    "kind": "html",
+    "source": "<article><h2>편집기 단축키</h2><ul><li><strong>찾기</strong> <kbd>Ctrl</kbd> + <kbd>F</kbd></li><li><strong>다음 결과</strong> <kbd>Enter</kbd></li></ul><div style=\"display: none\">초안: 운영체제별 표 작성</div><p>검색창은 <code>Esc</code> 키로 닫습니다.</p></article>",
+    "keep": ["편집기 단축키", "다음 결과", "Enter", "Esc"],
+    "omit": ["초안: 운영체제별 표 작성"]
+  }
+]

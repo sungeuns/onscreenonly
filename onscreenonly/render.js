@@ -371,7 +371,22 @@ function humanView(opts) {
   function readView(o) {
     if (o.probe) o.pixels = globalThis.pixelCheck;
     const removed = {};
-    const pres = [];
+    // Keep code out of the prose whitespace and punctuation cleanup. Only
+    // already-filtered descendants may enter a literal, even inside <pre>.
+    const literals = [];
+    const protect = s => '\u0000P' + (literals.push(s) - 1) + '\u0000';
+    function ticks(s, min) {
+      const runs = s.match(/`+/g) || [];
+      return '`'.repeat(runs.reduce((n, run) => Math.max(n, run.length + 1), min));
+    }
+    function codeSpan(s, table) {
+      if (!s.trim()) return '';
+      const body = s.replace(/\r\n?|\n/g, ' ');
+      const fence = ticks(body, 1);
+      const pad = /^`|`$|^ .* $/.test(body) ? ' ' : '';
+      const span = fence + pad + body + pad + fence;
+      return protect(table ? span.replace(/\|/g, '\\|') : span);
+    }
     const BLOCK = /^(block|flex|grid|list-item|table|flow-root|table-row|table-caption|inline-block)$/;
     const SKIP = /^(script|style|noscript|template|head|meta|link|img|picture|video|audio|canvas|object|embed|input|map|area|source|track)$/;
     const count = w => { removed[w] = (removed[w] || 0) + 1; };
@@ -406,9 +421,10 @@ function humanView(opts) {
     };
     const md = (node, ctx) => {
       if (node.nodeType === 3) {
-        const t = node.nodeValue;
-        if (!t.trim()) return ctx.pre ? t : (t ? ' ' : '');
+        const t = node.nodeValue.replace(/\u0000/g, '\ufffd');
         const p = node.parentElement;
+        const literal = ctx.pre || (ctx.code && /^(pre|pre-wrap|break-spaces)$/.test(getComputedStyle(p).whiteSpace));
+        if (!t.trim()) return literal ? t : (t ? ' ' : '');
         if (p && p.nodeName.toLowerCase() === 'title' && !p.closest('svg')) return '';
         let w = ctx.frameOk ? why(node) : 'hidden_frame';
         // drawn on screen but marked aria-hidden: screen readers skip it, and so do we, since
@@ -416,7 +432,7 @@ function humanView(opts) {
         if (!w && p && p.closest('[aria-hidden="true" i]')) w = 'aria_hidden';
         if (w) { count(w); return ''; }
         if (o.pixels && !o.pixels.accept(node)) { count('pixel_unverified'); return ''; }
-        return ctx.pre ? t : t.replace(/\s+/g, ' ');
+        return literal ? t : t.replace(/\s+/g, ' ');
       }
       if (node.nodeType === 8) { if (node.nodeValue.trim()) count('html_comment'); return ''; }
       if (node.nodeType !== 1) return '';
@@ -433,38 +449,62 @@ function humanView(opts) {
         const ok = ctx.frameOk && el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) && r.width > 4 && r.height > 4;
         return sub && sub.body ? blk(md(sub.body, Object.assign({}, ctx, { frameOk: ok }))) : '';
       }
-      if (tag === 'table') {
+      if (tag === 'table' && !ctx.pre && !ctx.code) {
+        const caption = el.caption ? blk(md(el.caption, ctx)) : '';
+        const cell = Object.assign({}, ctx, {table: {multiline: false}});
         const rows = [];
         for (const tr of el.querySelectorAll('tr')) {
           if (tr.closest('table') !== el) continue;
           const cells = Array.from(tr.children).filter(c => /^(td|th)$/i.test(c.nodeName))
-            .map(c => oneLine(md(c, ctx)).replace(/\|/g, '\\|'));
-          if (cells.some(c => c)) rows.push('| ' + cells.join(' | ') + ' |');
-          if (rows.length === 1 && cells.length) rows.push('|' + ' --- |'.repeat(cells.length));
+            .map(c => md(c, cell).trim());
+          if (cells.some(Boolean)) rows.push(cells);
         }
-        return rows.length ? blk(rows.join('\n')) : '';
+        if (!rows.length) return caption;
+        // A GFM table cannot contain a fenced block. Keep the filtered cells
+        // in reading order instead of joining commands into a single line.
+        if (cell.table.multiline) return caption + rows.flat().map(blk).join('');
+        const lines = rows.map(row => '| ' + row.map(s => oneLine(s).replace(/\|/g, '\\|')).join(' | ') + ' |');
+        lines.splice(1, 0, '|' + ' --- |'.repeat(rows[0].length));
+        return caption + blk(lines.join('\n'));
       }
       const c = Object.assign({}, ctx);
       if (tag === 'pre') c.pre = true;
+      if (tag === 'code') c.code = true;
       if (tag === 'ul' || tag === 'ol') {
         c.list = { ordered: tag === 'ol', n: parseInt(el.getAttribute('start') || '1', 10) || 1 };
         c.depth = (ctx.depth || 0) + 1;
       }
-      let inner = '';
-      for (const k of el.childNodes) inner += md(k, c);
+      let inner = '', previousBlock = false;
+      for (const k of el.childNodes) {
+        const part = md(k, c);
+        if (!part) continue;
+        if (c.pre || c.code) {
+          // Highlighters may use one block per line with no source newlines.
+          const block = k.nodeType === 1 && getComputedStyle(k).display === 'block';
+          if ((block || previousBlock) && inner && !inner.endsWith('\n') && !part.startsWith('\n')) inner += '\n';
+          previousBlock = block;
+        }
+        inner += part;
+      }
+      // Syntax highlighters use links, bold tokens and inline blocks. Markdown
+      // decoration inside a literal would change the command being copied.
+      if (ctx.pre || ctx.code) return tag === 'br' ? '\n' : inner;
       inner = pseudoText(el, '::before', ctx.frameOk) + inner + pseudoText(el, '::after', ctx.frameOk);
       const h = /^h([1-6])$/.exec(tag);
       if (h) return oneLine(inner) ? blk('#'.repeat(+h[1]) + ' ' + oneLine(inner)) : '';
       switch (tag) {
         case 'pre': {
-          const body = inner.replace(/^\n+|\s+$/g, '');
+          const body = inner.replace(/\n$/, '');
           if (!body.trim()) return '';
+          if (ctx.table) {
+            if (!body.includes('\n')) return codeSpan(body, true);
+            ctx.table.multiline = true;
+          }
           const lang = o.pixels ? '' : ((el.querySelector('code') || el).className.match(/language-([\w+-]+)/) || [])[1] || '';
-          const fence = '`'.repeat((body.match(/`+/g) || []).reduce((n, run) => Math.max(n, run.length + 1), 3));
-          pres.push(fence + lang + '\n' + body + '\n' + fence);
-          return '\n\n\u0000P' + (pres.length - 1) + '\u0000\n\n';
+          const fence = ticks(body, 3);
+          return blk(protect(fence + lang + '\n' + body + '\n' + fence));
         }
-        case 'code': return ctx.pre ? inner : (inner.trim() ? '`' + oneLine(inner).replace(/`/g, 'ˋ') + '`' : '');
+        case 'code': return codeSpan(inner, ctx.table);
         case 'a': {
           const t = inner.trim();
           if (!t) return '';
@@ -472,29 +512,47 @@ function humanView(opts) {
           const u = href(el);
           return u ? ' [' + oneLine(t) + '](' + u + ') ' : inner;
         }
-        case 'strong': case 'b': return inner.trim() && !/\n/.test(inner) ? ' **' + inner.trim() + '** ' : inner;
-        case 'em': case 'i': return inner.trim() && !/\n/.test(inner) ? ' _' + inner.trim() + '_ ' : inner;
+        case 'strong': case 'b': case 'em': case 'i': {
+          // Adjacent runs can turn a word into literal Markdown punctuation.
+          if (/\n/.test(inner) || !/[\p{L}\p{N}]/u.test(inner) ||
+              el.previousSibling?.matches?.('strong,b,em,i') || el.nextSibling?.matches?.('strong,b,em,i')) return inner;
+          const mark = tag === 'strong' || tag === 'b' ? '**' : '*';
+          return (/^\s/.test(inner) ? ' ' : '') + mark + inner.trim() + mark + (/\s$/.test(inner) ? ' ' : '');
+        }
         case 'br': return '\n';
         case 'hr': return '\n\n---\n\n';
         case 'li': {
           const ind = '  '.repeat(Math.max(0, (ctx.depth || 1) - 1));
           const mark = ctx.list && ctx.list.ordered ? (ctx.list.n++) + '. ' : '- ';
-          const body = inner.trim().replace(/\n{2,}/g, '\n').replace(/\n(?!\s*(- |\d+\. ))/g, '\n' + ind + '  ');
+          const body = inner.trim().replace(/\n{2,}/g, '\n').replace(/\n(?!\s*(- |\d+\. ))/g, '\n' + ind + ' '.repeat(mark.length));
           return body ? '\n' + ind + mark + body + '\n' : '';
         }
         case 'ul': case 'ol': {
           const lines = inner.split('\n').filter(l => l.trim());
           return lines.length ? '\n\n' + lines.join('\n') + '\n\n' : '';
         }
-        case 'blockquote': return blk(inner.trim().split('\n').map(l => '> ' + l).join('\n'));
+        case 'blockquote': {
+          const lines = inner.trim().replace(/\n(?:[ \t]*\n)+/g, '\n\n').split('\n');
+          return blk(lines.map(l => '> ' + l).join('\n'));
+        }
       }
       const d = getComputedStyle(el).display;
       return BLOCK.test(d) && d !== 'inline-block' ? blk(inner) : (d === 'inline-block' ? ' ' + inner + ' ' : inner);
     };
     let out = md(document.body || document.documentElement, { frameOk: true });
-    out = out.split('\n').map(l => l.replace(/(\S)[ \t]+/g, '$1 ').replace(/^\s+(?=\S)(?!- |\d+\. )/, '').replace(/([)*_`]) ([.,;:!?])/g, '$1$2').replace(/\s+$/, '')).join('\n')
+    out = out.split('\n').map(l => {
+      // Retain list/quote indentation for the entire fence, including its end.
+      const block = /^([ >]*(?:(?:-|\d+\.) [ >]*)?)\u0000P(\d+)\u0000\s*$/.exec(l);
+      if (block && literals[block[2]]?.includes('\n')) {
+        const [, prefix, index] = block;
+        const continuation = prefix.replace(/-|\d+\./g, mark => ' '.repeat(mark.length));
+        literals[index] = literals[index].split('\n').join('\n' + continuation);
+        return l.trimEnd();
+      }
+      return l.replace(/(\S)[ \t]+/g, '$1 ').replace(/^\s+(?=\S)(?!- |\d+\. )/, '').replace(/([)*_`]) ([.,;:!?])/g, '$1$2').replace(/\s+$/, '');
+    }).join('\n')
       .replace(/\n{3,}/g, '\n\n').trim();
-    out = out.replace(/\u0000P(\d+)\u0000/g, (_, i) => pres[+i]);
+    out = out.replace(/\u0000P(\d+)\u0000/g, (_, i) => literals[i] || '');
     const t = !o.pixels && document.querySelector('head > title');
     return { title: t ? oneLine(t.textContent).slice(0, 200) : '', markdown: out, removed };
   }
