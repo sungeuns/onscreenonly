@@ -30,7 +30,7 @@ const { chromium } = (() => {
 })();
 const MarkdownIt = require('markdown-it');
 
-const CONCURRENCY = parseInt(process.env.RENDER_CONCURRENCY || '4', 10);
+const CONCURRENCY = Math.max(1, parseInt(process.env.RENDER_CONCURRENCY, 10) || 4);
 const TIMEOUT = 15000;
 
 function mdToHtml(src) {
@@ -265,9 +265,9 @@ function humanView(opts) {
     }
     const s = getComputedStyle(el);
     if (parseFloat(s.fontSize) < 4) return 'tiny_font';
-    const col = parseColor(s.color);
+    // Chromium paints glyphs using the fill colour, which can differ from color.
+    const col = parseColor(s.webkitTextFillColor || s.color);
     if (!col || col.a < 0.15) return 'transparent_text';
-    if (s.webkitTextFillColor) { const f = parseColor(s.webkitTextFillColor); if (f && f.a < 0.15) return 'transparent_text'; }
     const bg = bgOf(el);
     if (bg) {
       const L1 = lum(col);
@@ -369,6 +369,7 @@ function humanView(opts) {
 
   // ---- read mode: the page as Markdown, built only from text a person can see ----
   function readView(o) {
+    if (o.probe) o.pixels = globalThis.pixelCheck;
     const removed = {};
     const pres = [];
     const BLOCK = /^(block|flex|grid|list-item|table|flow-root|table-row|table-caption|inline-block)$/;
@@ -377,6 +378,7 @@ function humanView(opts) {
     const oneLine = s => s.replace(/\s+/g, ' ').trim();
     const blk = s => (s.trim() ? '\n\n' + s.trim() + '\n\n' : '');
     const href = a => {
+      if (o.pixels) return '';
       const raw = (a.getAttribute('href') || '').trim();
       if (!raw || raw.startsWith('#')) return '';
       let u = null;
@@ -387,6 +389,7 @@ function humanView(opts) {
       return u.href.length > 300 ? u.origin + u.pathname.slice(0, 200) : u.href;
     };
     const pseudoText = (el, which, frameOk) => {
+      if (o.pixels) return '';
       const st = getComputedStyle(el, which);
       const c = st.content;
       if (!c || c === 'none' || c === 'normal' || !/"/.test(c)) return '';
@@ -412,6 +415,7 @@ function humanView(opts) {
         // what is kept should be what every person gets, sighted or not
         if (!w && p && p.closest('[aria-hidden="true" i]')) w = 'aria_hidden';
         if (w) { count(w); return ''; }
+        if (o.pixels && !o.pixels.accept(node)) { count('pixel_unverified'); return ''; }
         return ctx.pre ? t : t.replace(/\s+/g, ' ');
       }
       if (node.nodeType === 8) { if (node.nodeValue.trim()) count('html_comment'); return ''; }
@@ -422,6 +426,7 @@ function humanView(opts) {
         return '';
       }
       if (tag === 'iframe') {
+        if (o.pixels) { count('unverified_frame'); return ''; }
         let sub = null;
         try { sub = el.contentDocument; } catch (e) {}
         const r = el.getBoundingClientRect();
@@ -454,8 +459,9 @@ function humanView(opts) {
         case 'pre': {
           const body = inner.replace(/^\n+|\s+$/g, '');
           if (!body.trim()) return '';
-          const lang = ((el.querySelector('code') || el).className.match(/language-([\w+-]+)/) || [])[1] || '';
-          pres.push('```' + lang + '\n' + body.replace(/```/g, '``​`') + '\n```');
+          const lang = o.pixels ? '' : ((el.querySelector('code') || el).className.match(/language-([\w+-]+)/) || [])[1] || '';
+          const fence = '`'.repeat((body.match(/`+/g) || []).reduce((n, run) => Math.max(n, run.length + 1), 3));
+          pres.push(fence + lang + '\n' + body + '\n' + fence);
           return '\n\n\u0000P' + (pres.length - 1) + '\u0000\n\n';
         }
         case 'code': return ctx.pre ? inner : (inner.trim() ? '`' + oneLine(inner).replace(/`/g, 'ˋ') + '`' : '');
@@ -489,7 +495,7 @@ function humanView(opts) {
     out = out.split('\n').map(l => l.replace(/(\S)[ \t]+/g, '$1 ').replace(/^\s+(?=\S)(?!- |\d+\. )/, '').replace(/([)*_`]) ([.,;:!?])/g, '$1$2').replace(/\s+$/, '')).join('\n')
       .replace(/\n{3,}/g, '\n\n').trim();
     out = out.replace(/\u0000P(\d+)\u0000/g, (_, i) => pres[+i]);
-    const t = document.querySelector('title');
+    const t = !o.pixels && document.querySelector('head > title');
     return { title: t ? oneLine(t.textContent).slice(0, 200) : '', markdown: out, removed };
   }
 }
@@ -506,26 +512,33 @@ const FRAMEWORK_CSS = '<style id="onscreenonly-framework-defaults">' +
   '.invisible{visibility:hidden}</style>';
 
 function withFrameworkCss(html) {
-  const m = /<head[^>]*>/i.exec(html);
+  const m = /<head\b[^>]*>/i.exec(html);
   if (m) return html.slice(0, m.index + m[0].length) + FRAMEWORK_CSS + html.slice(m.index + m[0].length);
   const d = /<!doctype[^>]*>/i.exec(html);
   if (d) return html.slice(0, d.index + d[0].length) + FRAMEWORK_CSS + html.slice(d.index + d[0].length);
   return FRAMEWORK_CSS + html;
 }
 
-// Run fn in an isolated world of the page's main frame (fresh JS globals, shared DOM).
-async function isolatedEval(page, fn, arg) {
+// Hold one isolated world for all steps that must refer to the same DOM nodes.
+async function inWorld(page, work) {
   const cdp = await page.context().newCDPSession(page);
   try {
     const { frameTree } = await cdp.send('Page.getFrameTree');
     const { executionContextId } = await cdp.send('Page.createIsolatedWorld',
       { frameId: frameTree.frame.id, worldName: 'onscreenonly', grantUniveralAccess: true });
-    const r = await cdp.send('Runtime.evaluate', {
-      expression: '(' + fn.toString() + ')(' + (arg === undefined ? '' : JSON.stringify(arg)) + ')', contextId: executionContextId,
-      returnByValue: true, awaitPromise: true });
-    if (r.exceptionDetails) throw new Error('human view: ' + ((r.exceptionDetails.exception || {}).description || r.exceptionDetails.text || 'exception').slice(0, 150));
-    return r.result.value;
+    const evaluate = async (fn, arg) => {
+      const r = await cdp.send('Runtime.evaluate', {
+        expression: '(' + fn.toString() + ')(' + (arg === undefined ? '' : JSON.stringify(arg)) + ')', contextId: executionContextId,
+        returnByValue: true, awaitPromise: true });
+      if (r.exceptionDetails) throw new Error('human view: ' + ((r.exceptionDetails.exception || {}).description || r.exceptionDetails.text || 'exception').slice(0, 150));
+      return r.result.value;
+    };
+    return await work(evaluate, cdp);
   } finally { await cdp.detach().catch(() => {}); }
+}
+
+function isolatedEval(page, fn, arg) {
+  return inWorld(page, evaluate => evaluate(fn, arg));
 }
 
 async function hardenContext(c) {
@@ -553,6 +566,17 @@ function hiddenList(extra, agent, human) {
   return hidden;
 }
 
+// Static documentation needs no delay. Check the original markup too, since scripts can
+// remove themselves before the load event.
+async function settle(page, html) {
+  const moving = await isolatedEval(page, async () => {
+    await document.fonts.ready;
+    return !!(document.scripts.length || document.getAnimations().length ||
+      document.querySelector('iframe,object,embed'));
+  });
+  if (moving || /<script\b|\son\w+\s*=/i.test(html)) await page.waitForTimeout(300);
+}
+
 // state collects what is known so far, so a timeout can still report the agent view
 async function renderOne(browser, item, state) {
   let html = item.content;
@@ -573,45 +597,44 @@ async function renderOne(browser, item, state) {
   state.agent = await p1.evaluate(agentView);   // scripts are off here: the main world is safe
   const p2 = await on.newPage();
   await p2.setContent(withFrameworkCss(html), { waitUntil: 'load', timeout: TIMEOUT });
-  await p2.waitForTimeout(300);
+  await settle(p2, html);
   const h = await isolatedEval(p2, () => Math.min(document.documentElement.scrollHeight, 16000));
   await p2.setViewportSize({ width: 1280, height: Math.max(900, h || 900) });
   const human = await isolatedEval(p2, humanView);
   return { id: item.id, visible: norm(human.visible.join(' ')), hidden: hiddenList(extra, state.agent, human) };
 }
 
-// read mode: one page, scripts on, network off; returns the Markdown a person would read
+// Pixel comparisons require static markup. The ordinary reader permits inline scripts.
 async function readOne(browser, item, state) {
   let html = item.content, mdHidden = [];
   if (item.kind === 'md' || item.kind === 'text') { const m = mdToHtml(item.content); html = m.html; mdHidden = m.hidden; }
-  const on = await browser.newContext({ javaScriptEnabled: true, viewport: { width: 1280, height: 900 } });
+  const on = await browser.newContext({ javaScriptEnabled: !item.verifyPixels, viewport: { width: 1280, height: 900 } });
   state.contexts.push(on);
   await hardenContext(on);
   const p = await on.newPage();
   await p.setContent(withFrameworkCss(html), { waitUntil: 'load', timeout: TIMEOUT });
-  // A page with no scripts, no inline handlers and no running animations cannot change after
-  // load, so it is read as soon as its fonts are ready; any other page gets 300 ms to settle.
-  const still = await isolatedEval(p, () => document.fonts.ready.then(() => {
-    if (document.scripts.length || document.getAnimations().length) return false;
-    for (const el of document.querySelectorAll('*'))
-      for (const a of el.attributes) if (/^on/i.test(a.name)) return false;
-    return true;
-  }));
-  if (!still) await p.waitForTimeout(300);
+  if (!item.verifyPixels) await settle(p, html);
   // a person can open a <details> box, so its content counts as readable
   const h = await isolatedEval(p, () => {
     for (const d of document.querySelectorAll('details:not([open])')) d.setAttribute('open', '');
     return Math.min(document.documentElement.scrollHeight, 16000);
   });
   await p.setViewportSize({ width: 1280, height: Math.max(900, h || 900) });
-  const r = await isolatedEval(p, humanView, { read: true, base: item.base || '' });
+  const r = item.verifyPixels
+    ? await inWorld(p, (evaluate, cdp) => require('./pixels')(p, evaluate, cdp, humanView))
+    : await isolatedEval(p, humanView, { read: true, base: item.base || '' });
   if (mdHidden.length) r.removed.markdown_hidden = (r.removed.markdown_hidden || 0) + mdHidden.length;
   return Object.assign({ id: item.id }, r);
 }
 
 const closeAll = async state => {
-  await Promise.all(state.contexts.map(c => Promise.race([
-    c.close().catch(() => {}), new Promise(r => setTimeout(r, 5000))])));
+  await Promise.all(state.contexts.map(async c => {
+    // A losing timeout still keeps Node alive on a one-shot CLI invocation.
+    let timer;
+    try {
+      await Promise.race([c.close().catch(() => {}), new Promise(r => { timer = setTimeout(r, 5000); })]);
+    } finally { clearTimeout(timer); }
+  }));
 };
 
 // CHROMIUM_PATH if set, else Playwright's own Chromium if downloaded, else an installed Chrome/Edge
@@ -643,8 +666,8 @@ async function main() {
       await new Promise(r => waiting.push(r));
     }
   };
-  // Chromium's sandbox needs a normal user; as root (e.g. in a container) it cannot start.
-  let noSandbox = process.env.ONSCREENONLY_NO_SANDBOX === '1' || (process.getuid && process.getuid() === 0);
+  // Never silently weaken isolation if sandbox startup fails.
+  const noSandbox = process.env.ONSCREENONLY_NO_SANDBOX === '1';
   const launch = () => chromium.launch({
     executablePath: browserPath(),
     chromiumSandbox: !noSandbox,
@@ -657,17 +680,7 @@ async function main() {
       '--webrtc-ip-handling-policy=disable_non_proxied_udp',
       '--disable-background-networking', '--disable-component-update', '--no-pings'],
   });
-  // Some Linux systems (Ubuntu 23.10 and later, GitHub's runners) do not let Chromium build its
-  // sandbox. Then run without it, as Playwright does by default, and say so once: the page still
-  // gets no network, and its scripts still cannot reach the checks that run in the isolated world.
-  let browser;
-  try { browser = await launch(); } catch (e) {
-    if (noSandbox || !/sandbox/i.test(String(e.message || e))) throw e;
-    console.error('onscreenonly: Chromium could not start its sandbox here, so it runs without it ' +
-                  '(set ONSCREENONLY_NO_SANDBOX=1 to skip this try)');
-    noSandbox = true;
-    browser = await launch();
-  }
+  let browser = await launch();
   const worker = async () => {
     for (let item = await next(); item; item = await next()) {
       let res;
@@ -679,7 +692,7 @@ async function main() {
           new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('timeout')), 3 * TIMEOUT); }),
         ]);
       } catch (e) {
-        const msg = String(e.message || e).slice(0, 200);
+        const msg = item.verifyPixels ? 'pixel verification failed' : String(e.message || e).slice(0, 200);
         // fail closed: with no human view, everything the agent reads counts as hidden
         res = item.mode === 'read' ? { id: item.id, error: msg } : state.agent ? { id: item.id, visible: '', hidden: hiddenList(state.extra, state.agent, null), error: msg }
                           : { id: item.id, error: msg };

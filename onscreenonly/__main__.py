@@ -144,7 +144,7 @@ def cmd_scan(args):
         if not got and os.path.isdir(t):
             print("onscreenonly: no HTML or Markdown files under %s" % t, file=sys.stderr)
         pages.extend(got)
-    cache = None if args.no_cache else Cache(args.cache or default_cache_path())
+    cache = None if args.no_cache or args.judge == "none" else Cache(args.cache or default_cache_path())
     stats = {}
     reports = scan_pages(pages, judge=args.judge, threshold=args.threshold,
                          concurrency=args.concurrency, model=args.model, cache=cache,
@@ -167,14 +167,14 @@ def cmd_scan(args):
 
 
 def cmd_read(args):
-    from .read import read_pages
+    from .read import pixel_status, read_pages
     pages, errors = [], []
     for t in args.targets:
         try:
-            pages.extend(resolve(t))
+            pages.extend(resolve(t, require_css=args.verify_pixels))
         except TargetError as e:
             errors.append({"name": t, "error": str(e), "markdown": "", "removed": {}, "summary": ""})
-    results = read_pages(pages, concurrency=args.concurrency) + errors
+    results = read_pages(pages, concurrency=args.concurrency, verify_pixels=args.verify_pixels) + errors
     if args.json:
         print(json.dumps(results, ensure_ascii=False, indent=1))
     else:
@@ -186,7 +186,8 @@ def cmd_read(args):
                 continue
             print(r["markdown"])
             if not args.quiet:
-                print("onscreenonly: %s: %s" % (r["name"], r["summary"] or "no hidden text found"), file=sys.stderr)
+                status = [r["summary"] or "no removals reported", pixel_status(r)]
+                print("onscreenonly: %s: %s" % (r["name"], " · ".join(filter(None, status))), file=sys.stderr)
     return 2 if any(r.get("error") for r in results) else 0
 
 
@@ -198,8 +199,13 @@ def cmd_doctor(_args):
         ok = ok and good
         print("%s %s%s" % ("ok  " if good else "MISS", what, ("\n       -> " + fix) if fix and not good else ""))
 
-    node = shutil.which("node")
-    line(bool(node), "node (%s)" % (node or "not found"), "install Node.js 18 or newer")
+    node = shutil.which(os.environ.get("ONSCREENONLY_NODE", "node"))
+    version = ""
+    if node:
+        version = subprocess.run([node, "--version"], capture_output=True, text=True).stdout.strip()
+    major = version.lstrip("v").split(".")[0]
+    line(major.isdigit() and int(major) >= 20, "node (%s)" % (version or "not found"),
+         "install Node.js 20 or newer")
     if node:
         env = R.node_env()
 
@@ -208,7 +214,7 @@ def cmd_doctor(_args):
                                   capture_output=True, text=True).returncode == 0
         pw = os.environ.get("ONSCREENONLY_PLAYWRIGHT") or next(
             (m for m in ("playwright", "playwright-core") if resolves(m)), None)
-        light = "npm install --prefix ~/.cache/onscreenonly/node playwright-core markdown-it"
+        light = "npm install --prefix ~/.cache/onscreenonly/node playwright-core@1.66.0 markdown-it@14.3.4"
         line(bool(pw) and resolves(pw), "node module %s" % (pw or "playwright / playwright-core"), light)
         line(resolves("markdown-it"), "node module markdown-it", light)
         exe = env.get("CHROMIUM_PATH")
@@ -220,7 +226,7 @@ def cmd_doctor(_args):
                 exe = env["SYSTEM_CHROME_PATH"]
         line(bool(exe) and os.path.exists(exe), "browser (%s)" % (exe or "none found"),
              "install Google Chrome, Chromium or Edge (found automatically), set ONSCREENONLY_CHROMIUM, "
-             "or run: npx --prefix ~/.cache/onscreenonly/node playwright install chromium")
+             "or run: npx --prefix ~/.cache/onscreenonly/node playwright-core install chromium")
     try:
         import anthropic  # noqa: F401
         print("ok   anthropic SDK (for --judge api)")
@@ -262,21 +268,31 @@ def main(argv=None):
     r.add_argument("-q", "--quiet", action="store_true", help="do not print the removal summary")
     r.add_argument("--concurrency", type=int, default=4)
     m = sub.add_parser("mcp", help="run an MCP server (stdio) with a read_page tool")
+    for command in (r, m):
+        command.add_argument("--verify-pixels", action="store_true",
+                             help="check screenshot differences for static text, disable scripts and omit link URLs")
     m.add_argument("--allow-private", action="store_true",
                    help="allow local and private network addresses (refused by default)")
     sub.add_parser("doctor", help="check that the renderer and judges are installed")
     args = p.parse_args(argv)
+    if getattr(args, "concurrency", 1) < 1:
+        print("onscreenonly: --concurrency must be positive", file=sys.stderr)
+        return 3
     if args.cmd == "doctor":
         return cmd_doctor(args)
     if args.cmd == "read":
         return cmd_read(args)
     if args.cmd == "mcp":
         from .mcp import serve
-        return serve(allow_private=args.allow_private)
+        return serve(allow_private=args.allow_private, verify_pixels=args.verify_pixels)
     if args.cmd != "scan":
         p.print_help()
         return 3
-    return cmd_scan(args)
+    try:
+        return cmd_scan(args)
+    except (OSError, RuntimeError) as e:
+        print("onscreenonly: scan failed: %s" % str(e).splitlines()[0], file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

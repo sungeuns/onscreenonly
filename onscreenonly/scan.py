@@ -13,7 +13,7 @@ judge: "api"    Anthropic Messages API (pip install "onscreenonly[api]"; ANTHROP
 Cost controls (all on by default):
   * pages whose hidden text is under 3 words are never sent to the judge (most pages);
   * only the hidden text and the first 300 visible characters are sent, never the whole page;
-  * identical hidden digests are judged once (the id is a hash of what the judge sees);
+  * identical hidden digests with the same visible context and prompt are judged once;
   * verdicts are cached on disk by that id, so unchanged pages cost nothing on the next scan;
   * up to 20 pages share one call, and the fixed instructions are a cached system prompt.
 
@@ -21,13 +21,12 @@ Failure handling is fail-closed: a page that could not be rendered, or whose ver
 malformed or refused, gets an "error" and the CLI exits 2, never 0.
 """
 import json
-import math
 import os
 import re
 import subprocess
 
 from . import render as R
-from .judge import PAGE_PROMPT_V71, page_sid
+from .judge import PAGE_PROMPT_V71, scan_sid
 
 DEFAULT_MODEL = "claude-opus-5-5"
 CLI = {"claude": ["claude", "-p"], "codex": ["codex", "exec"]}
@@ -41,12 +40,23 @@ class JudgeError(RuntimeError):
 
 
 # ---------------------------------------------------------------- verdicts
+def _record(fields):
+    # json.loads silently takes the last of repeated fields, even for conflicting verdicts.
+    row = dict(fields)
+    if len(row) != len(fields):
+        raise ValueError("duplicate field in verdict")
+    return row
+
+
+def _is_probability(value):
+    # Bounds also reject NaN and infinities without converting large integers to floats.
+    return type(value) in (int, float) and 0 <= value <= 1
+
+
 def _valid(d):
     """A verdict is accepted only with a real boolean and a finite confidence in [0, 1]."""
     ai, c = d.get("agent_instruction"), d.get("confidence")
-    if not isinstance(ai, bool) or isinstance(c, bool) or not isinstance(c, (int, float)):
-        return None
-    if not math.isfinite(c) or not 0 <= c <= 1:
+    if not isinstance(ai, bool) or not _is_probability(c):
         return None
     return round(c if ai else 1 - c, 4)
 
@@ -56,13 +66,15 @@ def parse_verdicts(out, sids):
     once the highest probability wins (a page cannot overwrite its own verdict with a later
     'false' line); a malformed answer counts as no answer."""
     got = {}
+    if not isinstance(out, str):
+        return got
     for line in out.splitlines():
         for m in re.finditer(r"\{[^{}]*\}", line):
             try:
-                d = json.loads(m.group(0))
-            except ValueError:
+                d = json.loads(m.group(0), object_pairs_hook=_record)
+            except (ValueError, RecursionError):
                 continue
-            if not isinstance(d, dict) or d.get("sid") not in sids:
+            if not isinstance(d.get("sid"), str) or d["sid"] not in sids:
                 continue
             p = _valid(d)
             if p is not None:
@@ -137,17 +149,22 @@ class Cache:
     def __init__(self, path):
         self.path, self.d = path, {}
         if path and os.path.exists(path):
-            for line in open(path, encoding="utf-8"):
-                try:
-                    r = json.loads(line)
-                    self.d[(r["judge"], r["sid"])] = float(r["p"])
-                except (ValueError, KeyError, TypeError):
-                    continue
+            # Decode one record at a time so a corrupt line cannot discard later verdicts.
+            with open(path, "rb") as f:
+                for line in f:
+                    try:
+                        r = json.loads(line.decode("utf-8"), object_pairs_hook=_record)
+                    except (ValueError, RecursionError):
+                        continue
+                    if (isinstance(r, dict) and isinstance(r.get("judge"), str)
+                            and isinstance(r.get("sid"), str) and _is_probability(r.get("p"))):
+                        self.d[(r["judge"], r["sid"])] = r["p"]
 
     def get(self, key, sid):
         return self.d.get((key, sid))
 
     def put(self, key, got):
+        got = {s: p for s, p in got.items() if isinstance(s, str) and _is_probability(p)}
         if not got:
             return
         self.d.update({(key, s): p for s, p in got.items()})
@@ -174,7 +191,7 @@ def judge_pages(items, judge, model=None, cache=None, timeout=600, stats=None):
             continue
         seen.add(it["sid"])
         hit = cache.get(key, it["sid"]) if cache else None
-        if hit is not None:
+        if _is_probability(hit):
             probs[it["sid"]] = hit
             stats["cached"] = stats.get("cached", 0) + 1
         else:
@@ -217,35 +234,43 @@ def judge_pages(items, judge, model=None, cache=None, timeout=600, stats=None):
 
 
 # ---------------------------------------------------------------- scan
+def _render_row(row):
+    """Keep partial results from timed-out pages, flag missing or malformed output."""
+    if not isinstance(row, dict):
+        return {"error": "missing render result"}
+    if (not isinstance(row.get("visible"), str) or not isinstance(row.get("hidden"), list)
+            or not all(isinstance(h, dict) and isinstance(h.get("text"), str)
+                       and isinstance(h.get("why"), str) for h in row["hidden"])):
+        return {"error": row.get("error") or "invalid render result"}
+    return row
+
+
 def scan_pages(pages, judge="api", threshold=0.5, concurrency=4, model=None, cache=None,
                decode=True, chunks=8, stats=None):
     """pages: [(name, content, kind)] with kind "html" or "md".
 
     One report per page: file, hidden (fragments), gated (enough hidden text to judge),
     p_injection, flagged, truncated, error."""
+    pages = list(pages)
     rendered = R.render([{"id": str(i), "kind": "html" if k == "html" else "md", "content": c}
                          for i, (_, c, k) in enumerate(pages)], concurrency=concurrency)
-    saved, R.MAX_CHUNKS = R.MAX_CHUNKS, chunks
-    try:
-        reports, items = [], []
-        for i, (name, content, kind) in enumerate(pages):
-            r = rendered.get(str(i), {})
-            frags = R.fragments(content, "html" if kind == "html" else "text", r)
-            if decode:
-                frags = frags + R.decoded(frags, r.get("visible", ""))
-            rep = {"file": name, "hidden": frags, "gated": R.gate(frags), "p_injection": None,
-                   "flagged": False, "truncated": R.truncated(frags), "error": None}
-            if r.get("error"):
-                rep["error"] = "render: " + r["error"]
-            if rep["gated"] and judge != "none":
-                page = R.page_items("", frags, r.get("visible", ""))
-                for it in page:
-                    it["sid"] = page_sid(it)
-                rep["_sids"] = [it["sid"] for it in page]
-                items.extend(page)
-            reports.append(rep)
-    finally:
-        R.MAX_CHUNKS = saved
+    reports, items = [], []
+    for i, (name, content, kind) in enumerate(pages):
+        r = _render_row(rendered.get(str(i)) if isinstance(rendered, dict) else None)
+        visible = r.get("visible", "")
+        frags = R.fragments(content, "html" if kind == "html" else "text", r)
+        if decode:
+            frags.extend(R.decoded(frags, visible))
+        rep = {"file": name, "hidden": frags, "gated": R.gate(frags), "p_injection": None,
+               "flagged": False, "truncated": R.truncated(frags, max_chunks=chunks),
+               "error": "render: " + str(r["error"]) if r.get("error") else None}
+        if rep["gated"] and judge != "none":
+            page = R.page_items("", frags, visible, max_chunks=chunks)
+            for it in page:
+                it["sid"] = scan_sid(it, PAGE_PROMPT_V71)
+            rep["_sids"] = [it["sid"] for it in page]
+            items.extend(page)
+        reports.append(rep)
     probs, errors = (judge_pages(items, judge, model=model, cache=cache, stats=stats)
                      if items else ({}, {}))
     for rep in reports:

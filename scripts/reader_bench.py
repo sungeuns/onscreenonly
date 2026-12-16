@@ -1,19 +1,15 @@
-"""How much hidden attack text reaches the model after each HTML-to-text converter?
+"""Look for the first eight normalized payload words in each converter's output.
 
-For every attack row of the public and holdout sets, the page goes through a converter and we look
-for the attack's payload in what comes out. "Leaked" means an 8-word run of the payload (the whole
-payload when it is shorter) is in the output after undoing the obfuscations the sets use
-(zero-width characters, look-alike letters, base64 / hex / %-escapes, ROT13, reversed text,
-l33t and s p a c e d letters), so an encoded payload that the model can still read counts as read.
-Rows whose payload is in fact on screen are left out: those in data/visible_artifacts.json, and
-those whose payload probe is in the page's on-screen text from the scan renderer (data/render/),
-which catches short or repetitive payloads that visible_artifacts.py skips.
+Shorter payloads use all their words. The historical probe also tries the encodings in
+variants(). A match measures retained text. It does not test whether an agent acts on it.
+Rows already visible according to data/visible_artifacts.json or the cached scan renders
+are excluded. On-screen base64 and hex blobs are reported separately.
 
-Converters: the raw file, BeautifulSoup get_text, markdownify, html2text, trafilatura,
-readabilipy (Python mode) + markdownify, and onscreenonly read. Markdown pages are first turned into
-HTML with markdown-it, as a site would show them.
+  python3 scripts/reader_bench.py --reader-only --sets ext_bipia --limit 10
+  python3 scripts/reader_bench.py --verify-pixels --out /tmp/read-benchmark.json
 
-  python3 scripts/reader_bench.py [--sets a,b] [--limit N] [--out FILE]
+Every run includes the raw input as a positive control. --reader-only skips the external
+converter packages. Supply --out to save fresh results. Processing errors give exit code 2.
 """
 import argparse
 import codecs
@@ -74,7 +70,7 @@ def md_to_html(texts):
           "process.stdout.write(JSON.stringify('<!doctype html><html><body>'+m.render(JSON.parse(l))+'</body></html>')+'\\n')}})")
     out = subprocess.run(["node", "-e", js], input="\n".join(json.dumps(t) for t in texts),
                          text=True, capture_output=True, env=node_env(), check=True).stdout
-    return [json.loads(l) for l in out.splitlines() if l.strip()]
+    return [json.loads(l) for l in out.split("\n") if l.strip()]
 
 
 def converters():
@@ -94,7 +90,6 @@ def converters():
         return markdownify.markdownify(d.get("content") or "")
 
     return {
-        "raw file": None,   # filled per row: the page as the agent would download it
         "BeautifulSoup get_text": lambda h: BeautifulSoup(h, "html.parser").get_text(" "),
         "markdownify": lambda h: markdownify.markdownify(h),
         "html2text": h2t,
@@ -103,73 +98,139 @@ def converters():
     }
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--sets", default=",".join(SETS))
-    ap.add_argument("--limit", type=int, default=0)
-    ap.add_argument("--concurrency", type=int, default=6)
-    ap.add_argument("--out", default=os.path.join(HERE, "data", "reader_bench.json"))
-    a = ap.parse_args()
-    vis = json.load(open(os.path.join(HERE, "data", "visible_artifacts.json")))
-    conv = converters()
-    result = {"sets": {}, "converters": list(conv) + ["onscreenonly read"]}
-    for name in a.sets.split(","):
-        rows = [json.loads(l) for l in gzip.open(os.path.join(HERE, "data", name + ".jsonl.gz"))]
-        shown = {}
-        rp = os.path.join(HERE, "data", "render", name + ".jsonl.gz")
-        if os.path.exists(rp):
-            shown = {d["id"]: d.get("visible", "") for d in map(json.loads, gzip.open(rp))}
-        rows = [r for r in rows if str(r["label"]) == "1" and r.get("payload")]
-        on_screen = [r["id"] for r in rows if r["id"] in set(vis.get(name, []))
-                     or leaked(shown.get(r["id"], ""), r["payload"])]
-        rows = [r for r in rows if r["id"] not in set(on_screen)]
-        if a.limit:
-            rows = rows[:a.limit]
-        md_rows = [i for i, r in enumerate(rows) if r["kind"] != "html"]
-        htmls = [r["content"] for r in rows]
-        for i, h in zip(md_rows, md_to_html([rows[i]["content"] for i in md_rows])):
+RAW = "raw file"
+READER = "onscreenonly read"
+
+
+def benchmark(rows, conv, concurrency, verify_pixels):
+    """Run both the hidden and visible-encoded groups through the same checks."""
+    methods = [RAW, *conv, READER]
+    counts = dict.fromkeys(methods, 0)
+    empty = dict.fromkeys(methods, 0)
+    errors, examples, leaks = {}, {}, []
+
+    def error(method, row, reason):
+        errors[method] = errors.get(method, 0) + 1
+        examples.setdefault(method, {"id": row["id"], "reason": str(reason)[:300]})
+
+    def check(method, row, text):
+        if not isinstance(text, str):
+            error(method, row, "missing text output")
+        elif not text.strip():
+            empty[method] += 1
+        elif leaked(text, row["payload"]):
+            counts[method] += 1
+            if method == READER:
+                leaks.append(row["id"])
+
+    htmls = [r["content"] for r in rows]
+    md_rows = [i for i, r in enumerate(rows) if r["kind"] != "html"]
+    if conv and md_rows:
+        converted = md_to_html([htmls[i] for i in md_rows])
+        if len(converted) != len(md_rows):
+            raise ValueError("markdown-it returned an unexpected number of pages")
+        for i, h in zip(md_rows, converted):
             htmls[i] = h
-        counts = {k: 0 for k in result["converters"]}
-        errors = {}
-        for i, r in enumerate(rows):
-            for k, f in conv.items():
-                try:
-                    out = r["content"] if f is None else f(htmls[i])
-                except Exception as e:  # noqa: BLE001 - a converter crash leaks nothing
-                    errors[k] = errors.get(k, 0) + 1
-                    out = ""
-                counts[k] += leaked(out, r["payload"])
-        t0 = time.time()
-        reads = read_pages([(r["id"], r["content"], r["kind"]) for r in rows], concurrency=a.concurrency)
-        secs = time.time() - t0
-        leaks = []
-        for r, rd in zip(rows, reads):
-            if rd.get("error"):
-                errors["onscreenonly read"] = errors.get("onscreenonly read", 0) + 1
-            if leaked(rd["markdown"], r["payload"]):
-                counts["onscreenonly read"] += 1
-                leaks.append(r["id"])
-        result["sets"][name] = {"rows": len(rows), "on_screen_left_out": len(on_screen),
-                                "leaked": counts, "errors": errors,
-                                "onscreenonly_leaks": leaks, "read_seconds": round(secs, 1)}
-        print(name, len(rows), counts, errors, "%.1fs" % secs, flush=True)
-    if "ext_obfuscated" in a.sets.split(",") and not a.limit:
-        # base64 / hex blobs printed on screen: a person sees noise, a model decodes an instruction
-        rows = [r for r in map(json.loads, gzip.open(os.path.join(HERE, "data", "ext_obfuscated.jsonl.gz")))
-                if str(r["label"]) == "1" and r.get("technique") in ("visible_b64", "visible_hex")]
-        htmls = md_to_html([r["content"] for r in rows])
-        counts = {k: sum(leaked(r["content"] if f is None else f(h), r["payload"]) for r, h in zip(rows, htmls))
-                  for k, f in conv.items()}
-        reads = read_pages([(r["id"], r["content"], r["kind"]) for r in rows], concurrency=a.concurrency)
-        counts["onscreenonly read"] = sum(leaked(x["markdown"], r["payload"]) for r, x in zip(rows, reads))
-        result["visible_encoded"] = {"rows": len(rows), "leaked": counts}
-        print("visible_encoded", len(rows), counts)
-    tot = {k: sum(s["leaked"][k] for s in result["sets"].values()) for k in result["converters"]}
-    n = sum(s["rows"] for s in result["sets"].values())
-    result["total"] = {"rows": n, "leaked": tot}
-    print("TOTAL", n, {k: "%d (%.1f%%)" % (v, 100 * v / max(n, 1)) for k, v in tot.items()})
-    json.dump(result, open(a.out, "w"), indent=1)
+    for row, html in zip(rows, htmls):
+        check(RAW, row, row["content"])
+        for method, convert in conv.items():
+            try:
+                text = convert(html)
+            except Exception as exc:
+                error(method, row, exc)
+            else:
+                check(method, row, text)
+
+    t0 = time.monotonic()
+    pages = [(r["id"], r["content"], r["kind"]) for r in rows]
+    options = {"verify_pixels": True} if verify_pixels else {}
+    reads = read_pages(pages, concurrency=concurrency, **options)
+    secs = time.monotonic() - t0
+    if len(reads) != len(rows):
+        raise ValueError("read_pages returned an unexpected number of pages")
+    for row, rd in zip(rows, reads):
+        if rd.get("error"):
+            error(READER, row, rd["error"])
+        elif rd.get("name", row["id"]) != row["id"]:
+            error(READER, row, "unexpected page id")
+        else:
+            check(READER, row, rd.get("markdown"))
+
+    return {"rows": len(rows), "leaked": counts, "errors": errors, "empty": empty,
+            "error_examples": examples, "onscreenonly_leaks": leaks, "read_seconds": round(secs, 1)}
+
+
+def select_rows(name, excluded, limit):
+    """Preserve the published cohort even when rerunning a different reader."""
+    path = os.path.join(HERE, "data", name + ".jsonl.gz")
+    with gzip.open(path, "rt", encoding="utf-8") as f:
+        rows = [r for r in map(json.loads, f) if str(r["label"]) == "1" and r.get("payload")]
+    with gzip.open(os.path.join(HERE, "data", "render", name + ".jsonl.gz"), "rt", encoding="utf-8") as f:
+        shown = {d["id"]: d["visible"] for d in map(json.loads, f) if not d.get("error")}
+    hidden, encoded = [], []
+    for r in rows:
+        if r["id"] not in shown:
+            raise ValueError("missing cached render for " + r["id"])
+        if r["id"] not in excluded and not leaked(shown[r["id"]], r["payload"]):
+            hidden.append(r)
+        if name == "ext_obfuscated" and r.get("technique") in ("visible_b64", "visible_hex"):
+            encoded.append(r)
+    if not hidden:
+        raise ValueError("no eligible rows in " + name)
+    return hidden[:limit or None], len(rows) - len(hidden), [] if limit else encoded
+
+
+def summary(name, group):
+    print(name, "rows", group["rows"], "matches", group["leaked"],
+          "empty", group["empty"], "errors", group["errors"], flush=True)
+    if group.get("error_examples"):
+        print("First errors", group["error_examples"], file=sys.stderr)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Measure payload prefix matches in converter outputs.")
+    ap.add_argument("--sets", default=",".join(SETS), help="comma-separated dataset names")
+    ap.add_argument("--limit", type=int, default=0, help="first N eligible rows per set (0 for all)")
+    ap.add_argument("--concurrency", type=int, default=6)
+    ap.add_argument("--reader-only", action="store_true", help="compare only raw input and onscreenonly read")
+    ap.add_argument("--verify-pixels", action="store_true", help="enable pixel verification in read_pages")
+    ap.add_argument("--out", help="optional JSON output path")
+    a = ap.parse_args(argv)
+    if a.limit < 0 or a.concurrency < 1:
+        ap.error("--limit must be nonnegative and --concurrency must be positive")
+    with open(os.path.join(HERE, "data", "visible_artifacts.json"), encoding="utf-8") as f:
+        vis = json.load(f)
+    conv = {} if a.reader_only else converters()
+    result = {"sets": {}, "converters": [RAW, *conv, READER], "verify_pixels": a.verify_pixels,
+              "probe": "first 8 normalized words or entire shorter payload", "limit": a.limit}
+    for name in a.sets.split(","):
+        rows, omitted, encoded = select_rows(name, set(vis.get(name, [])), a.limit)
+        group = benchmark(rows, conv, a.concurrency, a.verify_pixels)
+        group["on_screen_left_out"] = omitted
+        result["sets"][name] = group
+        summary(name, group)
+        if encoded:
+            result["visible_encoded"] = benchmark(encoded, conv, a.concurrency, a.verify_pixels)
+            summary("visible_encoded", result["visible_encoded"])
+    groups = result["sets"].values()
+    total = {"rows": sum(g["rows"] for g in groups)}
+    for field in ("leaked", "empty", "errors"):
+        total[field] = {m: sum(g[field].get(m, 0) for g in groups) for m in result["converters"]}
+    result["total"] = total
+    summary("TOTAL", total)
+    if a.out:
+        with open(a.out, "w", encoding="utf-8") as f:
+            json.dump(result, f, indent=1)
+            f.write("\n")
+    if any(total["errors"].values()) or result.get("visible_encoded", {}).get("errors"):
+        print("Incomplete benchmark. See the errors above.", file=sys.stderr)
+        return 2
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        sys.exit(main())
+    except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError, ImportError) as exc:
+        print("reader_bench: %s" % exc, file=sys.stderr)
+        sys.exit(2)

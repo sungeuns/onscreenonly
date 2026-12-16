@@ -1,4 +1,4 @@
-"""Recompute every benchmark number from cached inputs, with no browser and no model.
+"""Replay the historical scanner results from saved renders and verdicts.
 
 For each page: hidden fragments come from the cached renderer output (data/render/, made with
 scripts/render_sets.py) plus the static extractor; the page's hidden digest gets a content id
@@ -145,10 +145,11 @@ def wild_summary(name):
         if ps and max(ps) >= THRESHOLD:
             flagged.append(r["id"])
     judged = sum(r["judged"] for r in rows)
-    print("%-14s %5d %5d %6s %6d %5d %5d %5d %6.3f %7s  (from results.jsonl.gz)" % (
-        name, len(rows), 0, "-", judged, 0, len(flagged), 0, 0, "FPR %.4f" % (len(flagged) / len(rows))))
+    print("%-14s %5d %5s %6s %6d %5s %5s %5s %6s   flagged %d/%d (%.4f%%)" % (
+        name, len(rows), "-", "-", judged, "-", "-", "-", "-", len(flagged), len(rows),
+        100 * len(flagged) / len(rows)))
     if flagged:
-        print("   ", " ".join("FP:" + f for f in flagged))
+        print("   ", " ".join("flag:" + f for f in flagged))
     return True
 
 

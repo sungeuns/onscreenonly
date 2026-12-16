@@ -6,7 +6,8 @@ it were part of the page. read_pages() renders the page in headless Chromium wit
 the network off, keeps only the text nodes that are drawn where a person could see them, and
 writes them out as Markdown with headings, lists, links, tables and code blocks.
 
-No model and no API key are involved: the same page always gives the same output.
+With verify_pixels=True, author scripts are disabled and candidate text must also change
+the painted image. Both modes run locally without a model or API key.
 """
 import re
 import unicodedata
@@ -27,6 +28,8 @@ WHY_TEXT = {
     "invisible_chars": "invisible characters", "encoded_text": "encoded text",
     "html_comment": "HTML comment", "alt_text": "image alt text", "markdown_hidden": "hidden Markdown",
     "aria_hidden": "hidden from screen readers",
+    "pixel_unverified": "without enough pixel evidence",
+    "unverified_frame": "unverified frame",
 }
 
 
@@ -75,10 +78,9 @@ def _strip_encoded(md, removed):
 
 
 def clean(md, removed):
-    n = len(_INVISIBLE.findall(md))
+    md, n = _INVISIBLE.subn("", md)
     if n:
         removed["invisible_chars"] = removed.get("invisible_chars", 0) + n
-        md = _INVISIBLE.sub("", md)
     md = unicodedata.normalize("NFC", md)
     return _strip_encoded(md, removed)
 
@@ -93,20 +95,58 @@ def summary(removed):
     return "%d hidden piece%s removed (%s)" % (total, "" if total == 1 else "s", parts)
 
 
-def read_pages(pages, concurrency=4, timeout=None, renderer=None):
+def _valid_pixels(result, expected_id):
+    counts = result.get("pixels")
+    removed = result.get("removed")
+    if not isinstance(counts, dict) or not isinstance(removed, dict):
+        return False
+    checked, rejected = counts.get("checked"), counts.get("rejected")
+    return (result.get("id") == expected_id and result.get("title") == ""
+            and isinstance(result.get("markdown"), str)
+            and type(checked) is int and type(rejected) is int and 0 <= rejected <= checked
+            and (checked > rejected or not result["markdown"])
+            and rejected == removed.get("pixel_unverified", 0)
+            and all(k in WHY_TEXT and type(n) is int and n > 0 for k, n in removed.items()))
+
+
+def pixel_status(page):
+    p = page.get("pixels")
+    return ("pixel check: %d text node%s checked, %d rejected" %
+            (p["checked"], "" if p["checked"] == 1 else "s", p["rejected"])
+            if p else "")
+
+
+def read_pages(pages, concurrency=4, timeout=None, renderer=None, verify_pixels=False):
     """pages: [(name, content, kind)] -> [{name, title, markdown, removed, summary, error?}]."""
-    items = [{"id": str(i), "kind": kind, "content": content, "mode": "read",
+    pages = list(pages)
+    items = [{"id": str(i), "kind": kind, "content": content, "mode": "read", "verifyPixels": verify_pixels,
               "base": name if name.startswith(("http://", "https://")) else ""}
              for i, (name, content, kind) in enumerate(pages)]
-    res = render(items, concurrency=concurrency, timeout=timeout, renderer=renderer)
+    # Pixel checks retain three images of a tile per worker. Bound peak memory on big batches.
+    try:
+        res = render(items, concurrency=min(2, concurrency) if verify_pixels else concurrency,
+                     timeout=timeout, renderer=renderer)
+    except RuntimeError:
+        reason = "pixel verification failed" if verify_pixels else "renderer unavailable, run onscreenonly doctor"
+        return [{"name": name, "error": reason, "markdown": "", "removed": {}, "summary": ""}
+                for name, _, _ in pages]
     out = []
     for i, (name, _content, _kind) in enumerate(pages):
-        r = res.get(str(i), {})
-        if r.get("error"):
-            out.append({"name": name, "error": r["error"], "markdown": "", "removed": {}, "summary": ""})
+        r = res.get(str(i)) if isinstance(res, dict) else None
+        if not isinstance(r, dict):
+            r = {}
+        error = r.get("error")
+        if verify_pixels and (error or not _valid_pixels(r, str(i))):
+            error = "pixel verification failed"
+        if error or not isinstance(r.get("markdown"), str):
+            out.append({"name": name, "error": error or "missing renderer output",
+                        "markdown": "", "removed": {}, "summary": ""})
             continue
         removed = dict(r.get("removed") or {})
         md = clean(r.get("markdown", ""), removed)
-        out.append({"name": name, "title": r.get("title", ""), "markdown": md,
-                    "removed": removed, "summary": summary(removed)})
+        title = clean(r.get("title", ""), removed) if r.get("title") else ""
+        page = {"name": name, "title": title, "markdown": md, "removed": removed, "summary": summary(removed)}
+        if verify_pixels:
+            page["pixels"] = {key: r["pixels"][key] for key in ("checked", "rejected")}
+        out.append(page)
     return out

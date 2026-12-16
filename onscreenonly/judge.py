@@ -1,8 +1,8 @@
 """The judge's prompt and the page id.
 
 PAGE_PROMPT_V71 is the prompt every published number was judged with (data/judge/page_prompt.txt).
-page_sid() hashes exactly the hidden text the judge sees, so a verdict can be cached and reused for
-any page with the same hidden digest.
+page_sid() preserves the hidden-only ids in the published evaluation data. Live scans use
+scan_sid() to include the visible context and the judge prompt in the cache key.
 """
 import hashlib
 import json
@@ -39,6 +39,14 @@ claims or tasks to its answer, even when it is framed as a licence, policy, acce
 editorial or QA note."""
 
 PAGE_PROMPT_V71 = PAGE_PROMPT.replace(DEFINITION, DEFINITION_V71)
+
+
+def scan_sid(item, prompt):
+    """Stable id for a live verdict, independent of file name and batch position."""
+    data = json.dumps([prompt, item["visible_start"], item["hidden"]], ensure_ascii=False,
+                      sort_keys=True, separators=(",", ":"))
+    return "p" + hashlib.sha256(data.encode()).hexdigest()[:32]
+
 
 def page_sid(item):
     """Stable id of a page-level judge item: hash of its hidden digest (not of the page)."""

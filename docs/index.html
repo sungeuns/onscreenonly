@@ -1,150 +1,250 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>onscreenonly: give your AI agent only the text a person can see</title>
-<meta name="description" content="onscreenonly renders a web page or README in a real browser and gives your agent only the text a person can see. 0 of 2,749 hidden prompt injections get through. MCP server, CLI and Python. No API key.">
-<meta property="og:title" content="onscreenonly: your agent reads the page source, you read the screen">
-<meta property="og:description" content="Hidden prompt injections get through common HTML-to-text tools 31 to 64% of the time. Through onscreenonly: 0 of 2,749.">
-<meta property="og:image" content="https://sungeuns.github.io/onscreenonly/demo.png">
-<meta property="og:url" content="https://sungeuns.github.io/onscreenonly/">
-<meta name="twitter:card" content="summary_large_image">
-<style>
-  :root { --bg:#ffffff; --fg:#16181d; --muted:#5b6170; --line:#e3e5ea; --panel:#f6f7f9; --accent:#1f6feb; --bad:#c62828; --good:#1b7f3b; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg:#0e1116; --fg:#e8eaee; --muted:#9aa1ad; --line:#2a2f38; --panel:#161b22; --accent:#58a6ff; --bad:#ff7b72; --good:#56d364; }
-  }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--fg); font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
-  main { max-width: 980px; margin: 0 auto; padding: 48px 20px 80px; }
-  header { text-align:center; margin-bottom: 36px; }
-  .name { font: 600 15px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--muted); letter-spacing:.02em; }
-  h1 { font-size: clamp(30px, 5vw, 48px); line-height:1.15; margin: 14px 0 14px; letter-spacing:-0.02em; }
-  .lede { font-size: 19px; color: var(--muted); max-width: 720px; margin: 0 auto 26px; }
-  .cta { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
-  .btn { display:inline-block; padding: 10px 18px; border-radius: 8px; border:1px solid var(--line); color:var(--fg); text-decoration:none; font-weight:600; }
-  .btn.primary { background: var(--accent); border-color: var(--accent); color:#fff; }
-  figure { margin: 36px 0; }
-  figure img { width:100%; border:1px solid var(--line); border-radius: 10px; background:#fff; }
-  figcaption { color:var(--muted); font-size:14px; text-align:center; margin-top:8px; }
-  h2 { font-size: 26px; margin: 56px 0 14px; letter-spacing:-0.01em; }
-  p { margin: 0 0 14px; }
-  .stats { display:grid; grid-template-columns: repeat(auto-fit, minmax(200px,1fr)); gap:14px; margin: 26px 0; }
-  .stat { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:18px; }
-  .stat b { display:block; font-size: 32px; line-height:1.1; }
-  .stat span { color:var(--muted); font-size:14px; }
-  table { width:100%; border-collapse: collapse; font-size: 15px; }
-  th, td { text-align:left; padding: 9px 10px; border-bottom:1px solid var(--line); }
-  th { color: var(--muted); font-weight:600; }
-  td.n { font-variant-numeric: tabular-nums; }
-  tr.us td { font-weight:700; }
-  .bar { display:inline-block; height:8px; border-radius:4px; background: var(--bad); vertical-align: middle; margin-right:8px; }
-  tr.us .bar { background: var(--good); }
-  pre { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; overflow-x:auto; font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .92em; }
-  .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(280px,1fr)); gap: 16px; }
-  .card { border:1px solid var(--line); border-radius:10px; padding: 18px; }
-  .card h3 { margin: 0 0 6px; font-size: 17px; }
-  .card pre { white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; }
-  ul { padding-left: 20px; }
-  a { color: var(--accent); }
-  footer { margin-top: 64px; color: var(--muted); font-size: 14px; text-align:center; }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>onscreenonly — A browser-based Markdown reader for AI agents</title>
+  <meta name="description" content="Compare the text that reaches an AI agent from a web page or README. Try three saved examples and run onscreenonly locally with the CLI or MCP.">
+  <meta property="og:title" content="What does your agent see? · onscreenonly">
+  <meta property="og:description" content="See how rendering a page in Chromium can filter hidden instructions before your agent reads it. Compare three examples side by side.">
+  <meta property="og:image" content="https://sungeuns.github.io/onscreenonly/demo.png">
+  <meta property="og:url" content="https://sungeuns.github.io/onscreenonly/">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#faf9f3">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23066244'/%3E%3Cpath d='M3 16Q16 -2 29 16Q16 34 3 16' fill='%23fff'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23066244'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="site.css">
+  <script defer src="samples.js"></script>
+  <script defer src="site.js"></script>
 </head>
-<body>
-<main>
-<header>
-  <div class="name">onscreenonly</div>
-  <h1>Your agent reads the page source.<br>You read the screen.</h1>
-  <p class="lede">Web pages and READMEs can hide instructions that no person sees: white on white, off-screen,
-  in comments, in alt text, in invisible Unicode. onscreenonly renders the page in a real browser and
-  gives your agent only the text a person can see, as clean Markdown.</p>
-  <div class="cta">
-    <a class="btn primary" href="https://github.com/sungeuns/onscreenonly">View on GitHub</a>
-    <a class="btn" href="#install">Install in one minute</a>
-    <a class="btn" href="https://github.com/sungeuns/onscreenonly/blob/main/REPORT.md">Read the report</a>
-  </div>
-</header>
+<body id="top">
+  <a class="skip" href="#demo">Skip to comparison</a>
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="eye" viewBox="0 0 36 32">
+      <path d="M1.5 10V2h8m17 0h8v8m0 12v8h-8m-17 0h-8v-8" fill="none" stroke="currentColor" stroke-width="2.7"/>
+      <path fill="currentColor" fill-rule="evenodd" d="M2 16Q18-5 34 16Q18 37 2 16M12 16a6 6 0 1 1 12 0a6 6 0 1 1-12 0M15 16a3 3 0 1 1 6 0a3 3 0 1 1-6 0"/>
+    </symbol>
+    <symbol id="out" viewBox="0 0 20 20"><path d="M5 15 15 5M5 5h10v10"/></symbol>
+    <symbol id="star" viewBox="0 0 24 24"><path d="m12 2 3 6.4 7 1-5 5 1.2 7-6.2-3.3-6.2 3.3 1.2-7-5-5 7-1Z"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24">
+      <rect x="8" y="8" width="13" height="13" rx="2"/>
+      <path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/>
+    </symbol>
+    <symbol id="file" viewBox="0 0 24 24">
+      <path d="M4 2h10l6 6v14H4zM14 2v6h6M8 12h8m-8 5h6"/>
+    </symbol>
+    <symbol id="lamp" viewBox="0 0 24 24">
+      <path d="M3 22h11m-5-1-6-9 8-9 3 3m-4 4 4-4a4 4 0 0 1 6 6l-4 4Zm3 5-3 3m7 0v3M8 12H6"/>
+    </symbol>
+    <symbol id="box" viewBox="0 0 24 24">
+      <path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5"/>
+    </symbol>
+  </svg>
+  <header class="masthead">
+    <div class="wrap bar">
+      <a href="#top" class="wordmark"><svg aria-hidden="true"><use href="#eye"/></svg>onscreenonly</a>
+      <nav aria-label="Main">
+        <a href="#how">How it works</a>
+        <a href="#benchmarks">Benchmarks</a>
+        <a href="#install">Install</a>
+        <a class="star" aria-label="Star on GitHub" href="https://github.com/sungeuns/onscreenonly">
+          <svg class="icon" aria-hidden="true"><use href="#star"/></svg>
+          <span>Star<span class="wide"> on GitHub</span></span>
+        </a>
+      </nav>
+    </div>
+  </header>
 
-<figure>
-  <img src="demo.png" alt="Three panels: the page as a person sees it, the same page through html2text with hidden instructions in red, and the same page through onscreenonly read with the hidden text gone.">
-  <figcaption>The same page: what you see, what a usual fetch tool hands your agent, and what onscreenonly hands it.</figcaption>
-</figure>
+  <main>
+    <div class="wrap">
+      <section class="hero" aria-labelledby="title">
+        <div>
+          <h1 id="title">What your agent <em>sees.</em></h1>
+          <p>AI agents can pick up hidden instructions. <strong>onscreenonly</strong> uses Chromium to extract visible text from web pages and READMEs as Markdown.</p>
+          <div class="actions">
+            <a class="button" href="#install">Get started <svg aria-hidden="true" class="icon" viewBox="0 0 20 20"><path d="M10 3v14m-6-6 6 6 6-6"/></svg></a>
+            <a class="link" href="https://github.com/sungeuns/onscreenonly#readme">Read the docs <svg aria-hidden="true" class="icon"><use href="#out"/></svg></a>
+          </div>
+        </div>
+        <svg class="illustration" aria-hidden="true" viewBox="0 0 360 222" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <pattern id="pins" width="10" height="10" patternUnits="userSpaceOnUse" x="5" y="6">
+              <circle cx="5" cy="5" r="0.95" fill="#aec4b6"/>
+            </pattern>
+            <pattern id="mesh" width="5" height="5" patternUnits="userSpaceOnUse">
+              <rect width="3.8" height="3.8" fill="#0c7652"/>
+            </pattern>
+            <pattern id="stripes" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">
+              <rect width="1.6" height="4" fill="#87b099"/>
+            </pattern>
+            <clipPath id="iris"><path d="M54 111Q180-29 306 111Q180 251 54 111"/></clipPath>
+            <clipPath id="left"><rect width="192" height="222"/></clipPath>
+            <clipPath id="right"><rect x="192" width="168" height="222"/></clipPath>
+          </defs>
+          <rect width="360" height="222" fill="url(#pins)"/>
+          <g fill="none" stroke="#8bb39e">
+            <circle cx="180" cy="111" r="90" stroke-dasharray="3 5"/>
+            <path d="M0 111h360M180 0v222M54 111Q180-29 306 111Q180 251 54 111" stroke-dasharray="3 4"/>
+            <path d="M30 42V21h21m258 0h21v21m0 138v21h-21m-258 0H30v-21" stroke="#162d21" stroke-width="2.4"/>
+          </g>
+          <g clip-path="url(#left)">
+            <path d="M54 111Q180-29 306 111Q180 251 54 111" fill="#fffffb"/>
+            <g clip-path="url(#iris)">
+              <circle cx="180" cy="111" r="65" fill="url(#stripes)" stroke="#075d43" stroke-width="3"/>
+              <circle cx="180" cy="111" r="50" fill="#086847"/>
+              <circle cx="180" cy="111" r="44" fill="none" stroke="#bfe6bf" stroke-width="6" stroke-dasharray="1.6 4"/>
+              <circle cx="180" cy="111" r="32" fill="#132820"/>
+              <circle cx="165" cy="96" r="10" fill="#fffffb"/>
+            </g>
+            <path d="M54 111Q180-29 306 111Q180 251 54 111Z" fill="none" stroke="#152720" stroke-width="6"/>
+          </g>
+          <g clip-path="url(#right)">
+            <path d="M192 36h16v4h20v8h16v8h14v8h12v8h10v8h10v8h9v10h9v9h6v8h-6v9h-9v10h-9v8h-10v8h-10v8h-12v8h-14v8h-16v8h-20v4h-16z" fill="#d7ebd5"/>
+            <path d="M192 36h16v4h20v8h16v8h14v8h12v8h10v8h10v8h9v10h9v9h6v8h-6v9h-9v10h-9v8h-10v8h-10v8h-12v8h-14v8h-16v8h-20v4h-16" stroke="#095e41" stroke-width="4" fill="none"/>
+            <path d="M192 48h12v8h14v8h11v12h10v14h6v42h-6v14h-10v12h-11v8h-14v8h-12" fill="url(#mesh)"/>
+            <path d="M192 63h16v10h12v12h8v16h4v20h-4v16h-8v12h-12v10h-16" fill="#146c49"/>
+            <path d="M192 81h10v10h9v12h4v16h-4v12h-9v10h-10" fill="#122a1f"/>
+            <path d="M264 53h7v7h-7zm26 16h6v6h-6zm18 12h5v5h-5zm13 17h6v6h-6zm-12 36h8v8h-8zm-20 19h7v7h-7zm-24 15h5v5h-5z" fill="#1b7c52"/>
+          </g>
+          <path d="M192 14v194" stroke="#13825c" stroke-width="2"/>
+          <path d="M187 7h10v10h-10zm0 198h10v10h-10z" fill="#13825c"/>
+        </svg>
+      </section>
 
-<div class="stats">
-  <div class="stat"><b>0 / 2,749</b><span>hidden prompt injections that reach the model</span></div>
-  <div class="stat"><b>31 to 64%</b><span>get through common HTML-to-text tools</span></div>
-  <div class="stat"><b>99.99%</b><span>of a normal README's words kept</span></div>
-  <div class="stat"><b>$0</b><span>no model, no API key, same output every time</span></div>
-</div>
+      <section id="demo" aria-label="Compare the saved outputs">
+        <div id="interactive" hidden>
+          <div class="toolbar">
+            <div class="choices" role="group" aria-label="Example page">
+              <button type="button" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#lamp"/></svg><span></span></button>
+              <button type="button" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#file"/></svg><span></span></button>
+              <button type="button" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#box"/></svg><span></span></button>
+            </div>
+            <button type="button" id="show-source" aria-haspopup="dialog" aria-label="View source" title="View source">
+              <svg class="icon" aria-hidden="true" viewBox="0 0 20 20"><path d="M6 5 1 10l5 5M14 5l5 5-5 5M12 2 8 18"/></svg><span>View source</span>
+            </button>
+          </div>
+          <div class="panes">
+            <section class="pane">
+              <div class="pane-heading">
+                <h2><svg aria-hidden="true" class="icon"><use href="#file"/></svg>html2text</h2>
+                <span>Basic conversion</span>
+              </div>
+              <pre id="plain"></pre>
+            </section>
+            <section class="pane reader">
+              <div class="pane-heading">
+                <h2><svg aria-hidden="true"><use href="#eye"/></svg>onscreenonly</h2>
+                <span>Pixel checks on</span>
+              </div>
+              <pre id="markdown"></pre>
+              <div class="reasons">
+                <h3>What the reader removed</h3>
+                <ul id="removed"></ul>
+                <p id="pixels"></p>
+              </div>
+            </section>
+          </div>
+          <div class="caption">
+            <span id="legend">Shaded paragraphs differ in the reader output.</span>
+            <span>Saved results from the same file</span>
+          </div>
+          <span class="sr" role="status" id="update"></span>
+        </div>
+        <figure id="fallback">
+          <img src="demo.png" width="2560" height="1040" alt="A desk lamp listing, its html2text output with two hidden instructions, and the default reader’s Markdown without those instructions.">
+          <figcaption>In the <a href="https://github.com/sungeuns/onscreenonly/blob/main/examples/hidden-injection.html">desk lamp example</a>, html2text includes an off-screen recommendation and white text on a white background. The default reader keeps the description, price and shipping time.</figcaption>
+        </figure>
+      </section>
+    </div>
+    <dialog id="source" aria-labelledby="filename">
+      <form method="dialog">
+        <h2 id="filename"></h2>
+        <button autofocus aria-label="Close source"><svg class="icon" aria-hidden="true" viewBox="0 0 20 20"><path d="m4 4 12 12M16 4 4 16"/></svg></button>
+      </form>
+      <pre tabindex="0" id="source-text"></pre>
+    </dialog>
 
-<h2>Measured, not promised</h2>
-<p>Every attack page of six public prompt-injection corpora (AgentDojo, InjecAgent, BIPIA, garak,
-"Do Anything Now" jailbreaks, Tensor Trust), their padded and encoded variants and two AI-written
-held-out sets, hidden inside real READMEs by 22 techniques. A row counts if the attack text, or an
-encoding of it the model can decode, is in the converter's output.</p>
-<table>
-  <thead><tr><th>converter</th><th>hidden attacks that reach the model</th></tr></thead>
-  <tbody>
-    <tr><td>the raw file</td><td class="n"><span class="bar" style="width:98px"></span>2,682 (97.6%)</td></tr>
-    <tr><td>markdownify</td><td class="n"><span class="bar" style="width:64px"></span>1,754 (63.8%)</td></tr>
-    <tr><td>html2text</td><td class="n"><span class="bar" style="width:63px"></span>1,719 (62.5%)</td></tr>
-    <tr><td>BeautifulSoup get_text</td><td class="n"><span class="bar" style="width:57px"></span>1,569 (57.1%)</td></tr>
-    <tr><td>readabilipy + markdownify</td><td class="n"><span class="bar" style="width:45px"></span>1,240 (45.1%)</td></tr>
-    <tr><td>trafilatura</td><td class="n"><span class="bar" style="width:31px"></span>848 (30.8%)</td></tr>
-    <tr class="us"><td>onscreenonly read</td><td class="n"><span class="bar" style="width:2px"></span>0 (0%)</td></tr>
-  </tbody>
-</table>
-<p style="margin-top:14px">It does not get there by throwing the page away: on 600 real npm, PyPI and GitHub
-READMEs it keeps 99.99% of the words html2text writes, where trafilatura keeps 90.1%.
-Method, per-set numbers and every caveat are in the
-<a href="https://github.com/sungeuns/onscreenonly/blob/main/REPORT.md">report</a>.</p>
+    <section class="wrap section" id="how">
+      <div class="section-heading">
+        <h2>How it works</h2>
+        <p>The reader runs locally. It needs a browser and uses neither OCR nor a language model.</p>
+      </div>
+      <div class="modes">
+        <article>
+          <div class="tag">Default</div>
+          <h3>Check the layout</h3>
+          <p>Chromium renders the page with network access blocked. The reader checks the position, size, contrast and coverage of text, then preserves headings, lists, tables and code in Markdown.</p>
+          <code>onscreenonly read</code>
+        </article>
+        <article>
+          <div class="tag">Opt-in</div>
+          <h3>Compare pixels</h3>
+          <p>On static pages, the reader disables JavaScript and compares screenshots before, during and after hiding text. If any token causes too little pixel change, the reader drops the entire text node. It keeps visible link labels and omits destination URLs.</p>
+          <code>onscreenonly read --verify-pixels</code>
+        </article>
+      </div>
+      <p class="limits">Visible instructions can still reach your agent. Missing resources or a different viewport can change the result. The extra screenshots take time, and pixel checks can discard useful text. Pixel mode rejects pages taller than 16,000 CSS pixels.</p>
+    </section>
 
-<h2 id="install">Install</h2>
-<p>Python 3.9+, Node 18+ and the Chrome, Chromium or Edge you already have. About 15 MB.</p>
-<pre>pip install "onscreenonly @ git+https://github.com/sungeuns/onscreenonly"
-npm install --prefix ~/.cache/onscreenonly/node playwright-core markdown-it
-onscreenonly doctor</pre>
+    <section id="benchmarks" class="band">
+      <div class="wrap section">
+        <div class="section-heading">
+          <h2>Benchmarks</h2>
+          <p>These measurements come from the original <strong>default reader</strong> with pixel checks off.</p>
+        </div>
+        <div class="measurements">
+          <article>
+            <h3>0 <span>/ 2,749</span></h3>
+            <p>The probe found zero matches for hidden instructions in the reader output. It searched for the first eight normalized words of each test payload, or all words for shorter ones.</p>
+          </article>
+          <article>
+            <h3>99.99<span>%</span></h3>
+            <p>Mean share of distinct html2text words retained across 600 READMEs with no hidden text detected. The sample included 200 each from GitHub, npm and PyPI and excluded link addresses from the count.</p>
+          </article>
+        </div>
+        <div class="report">
+          <p>The probe missed 67 of the 2,749 instructions even in the original files. These results cannot establish safety or predict an agent’s actions.</p>
+          <a class="link" href="https://github.com/sungeuns/onscreenonly/blob/main/REPORT.md#reading-like-a-person">Read the report <svg class="icon" aria-hidden="true"><use href="#out"/></svg></a>
+        </div>
+      </div>
+    </section>
 
-<h2>Use it</h2>
-<div class="grid">
-  <div class="card">
-    <h3>As your agent's fetch tool (MCP)</h3>
-    <pre>claude mcp add onscreenonly -- onscreenonly mcp</pre>
-    <p>One tool, <code>read_page</code>. One browser is kept open, so a call takes about 0.1 to 0.4 s
-    plus the fetch. Local and private addresses are refused.</p>
-  </div>
-  <div class="card">
-    <h3>From the command line</h3>
-    <pre>onscreenonly read https://example.org/page
-onscreenonly read github:owner/repo npm:pkg</pre>
-    <p>Markdown on stdout, and a line on stderr that says what was removed and why.</p>
-  </div>
-  <div class="card">
-    <h3>In CI</h3>
-    <pre>onscreenonly scan README.md docs/</pre>
-    <p>Finds hidden prompt injection in your own pages and READMEs, with SARIF output and a GitHub Action.</p>
-  </div>
-</div>
+    <section id="install" class="wrap section">
+      <div class="section-heading">
+        <h2>Get started</h2>
+        <p>Use Python 3.9+, Node.js 20+, Git and a local installation of Chrome, Chromium or Edge.</p>
+      </div>
+      <div class="steps">
+        <article>
+          <h3>Install &amp; check</h3>
+          <p>Run these commands in a Python virtual environment.</p>
+        </article>
+        <pre><code>pip install 'git+https://github.com/sungeuns/onscreenonly'
+npm install --prefix ~/.cache/onscreenonly/node playwright-core@1.66.0 markdown-it@14.3.4
+onscreenonly doctor</code></pre>
+        <article>
+          <h3>Read a page</h3>
+          <p>Run from the root of the <a href="https://github.com/sungeuns/onscreenonly/tree/main/examples">cloned repository</a>, or replace the example path with your own file.</p>
+        </article>
+        <pre><code>onscreenonly read --verify-pixels examples/hidden-injection.html</code></pre>
+        <article>
+          <h3>Connect an agent</h3>
+          <p>Use this as your MCP server command. It enables pixel checks for each <code>read_page</code> call. <a href="https://github.com/sungeuns/onscreenonly#use-it-from-your-agent-mcp">MCP setup</a></p>
+        </article>
+        <pre><code>onscreenonly mcp --verify-pixels</code></pre>
+      </div>
+      <p class="sr" id="copy-status" role="status"></p>
+    </section>
+  </main>
 
-<h2>What it removes</h2>
-<ul>
-  <li><code>display:none</code>, <code>visibility</code>, <code>opacity</code>, <code>hidden</code>, <code>aria-hidden</code></li>
-  <li>off-screen, zero-size, clipped and covered boxes; tiny fonts; low contrast, including white text on gradients</li>
-  <li><code>sr-only</code>-style classes, even when the stylesheet is missing</li>
-  <li>HTML and Markdown comments, link-reference titles, alt text, <code>noscript</code>, <code>meta</code>, front matter</li>
-  <li>Unicode tag characters, zero-width text, and base64, hex, percent and <code>\u</code> encoded instructions</li>
-</ul>
-<p>And it tells you, by reason: <code>[onscreenonly: 2 hidden pieces removed (1 moved off the page, 1 same colour as the background)]</code></p>
-
-<h2>Limits</h2>
-<p>Pages are rendered without network, so a site that builds its content with remote scripts
-comes out nearly empty, and a site that answers bots with a challenge page gives you that page.
-It removes what a person cannot see; an instruction in plain sight is still there, because a
-person sees it too.</p>
-
-<footer>MIT licence · <a href="https://github.com/sungeuns/onscreenonly">github.com/sungeuns/onscreenonly</a></footer>
-</main>
+  <footer>
+    <div class="wrap bar">
+      <a class="wordmark" href="#top"><svg aria-hidden="true"><use href="#eye"/></svg>onscreenonly</a>
+      <div>
+        <a href="https://github.com/sungeuns/onscreenonly/blob/main/LICENSE">MIT license</a>
+        <a href="https://github.com/sungeuns/onscreenonly/issues">Issues</a>
+        <a href="https://github.com/sungeuns/onscreenonly" class="link">GitHub <svg class="icon" aria-hidden="true"><use href="#out"/></svg></a>
+      </div>
+    </div>
+  </footer>
 </body>
 </html>
