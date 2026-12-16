@@ -32,4 +32,4 @@ Homepage = "https://github.com/sungeuns/onscreenonly"
 packages = ["onscreenonly"]
 
 [tool.setuptools.package-data]
-onscreenonly = ["render.js", "pixels.js"]
+onscreenonly = ["render.js", "pixels.js", "release-notes.html"]

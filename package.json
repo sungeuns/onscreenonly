@@ -1,8 +1,21 @@
 {
-  "name": "onscreenonly-renderer",
+  "name": "onscreenonly",
+  "version": "0.0.1",
   "private": true,
-  "description": "Browser dependencies for onscreenonly's renderer (onscreenonly/render.js).",
+  "description": "Read web pages and READMEs as Markdown with local Chromium and optional pixel checks.",
   "license": "MIT",
+  "bin": {
+    "onscreenonly": "bin/onscreenonly.cjs"
+  },
+  "scripts": {
+    "demo": "node bin/onscreenonly.cjs demo"
+  },
+  "files": [
+    "bin/onscreenonly.cjs",
+    "onscreenonly/*.py",
+    "onscreenonly/*.js",
+    "onscreenonly/release-notes.html"
+  ],
   "dependencies": {
     "markdown-it": "14.3.4",
     "playwright-core": "1.66.0"
