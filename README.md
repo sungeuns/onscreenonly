@@ -59,6 +59,10 @@ onscreenonly doctor
 
 Set `ONSCREENONLY_CHROMIUM` to a browser executable if auto-detection fails. To install
 a separate Chromium, run `npx --prefix ~/.cache/onscreenonly/node playwright-core install chromium`.
+Install fonts for the languages you read. On minimal Ubuntu images, use
+`sudo apt-get install fonts-noto-cjk` for Korean, Chinese and Japanese. Missing glyphs
+can cause the pixel check to drop an entire text node.
+
 Run as an unprivileged user with the Chromium sandbox available. The renderer now stops
 if sandbox startup fails. See [Playwright's container guidance](https://playwright.dev/docs/docker)
 for isolated environments. The optional judges listed by `doctor` are unnecessary for reading.
