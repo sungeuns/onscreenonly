@@ -644,7 +644,7 @@ async function main() {
     }
   };
   // Chromium's sandbox needs a normal user; as root (e.g. in a container) it cannot start.
-  const noSandbox = process.env.ONSCREENONLY_NO_SANDBOX === '1' || (process.getuid && process.getuid() === 0);
+  let noSandbox = process.env.ONSCREENONLY_NO_SANDBOX === '1' || (process.getuid && process.getuid() === 0);
   const launch = () => chromium.launch({
     executablePath: browserPath(),
     chromiumSandbox: !noSandbox,
@@ -657,7 +657,17 @@ async function main() {
       '--webrtc-ip-handling-policy=disable_non_proxied_udp',
       '--disable-background-networking', '--disable-component-update', '--no-pings'],
   });
-  let browser = await launch();
+  // Some Linux systems (Ubuntu 23.10 and later, GitHub's runners) do not let Chromium build its
+  // sandbox. Then run without it, as Playwright does by default, and say so once: the page still
+  // gets no network, and its scripts still cannot reach the checks that run in the isolated world.
+  let browser;
+  try { browser = await launch(); } catch (e) {
+    if (noSandbox || !/sandbox/i.test(String(e.message || e))) throw e;
+    console.error('onscreenonly: Chromium could not start its sandbox here, so it runs without it ' +
+                  '(set ONSCREENONLY_NO_SANDBOX=1 to skip this try)');
+    noSandbox = true;
+    browser = await launch();
+  }
   const worker = async () => {
     for (let item = await next(); item; item = await next()) {
       let res;
