@@ -165,11 +165,20 @@ print(page["removed"], page["pixels"])
 This is evidence that text affected the image at one viewport. It cannot establish that
 every character was legible. An overlapping label, scrolling code block, animation or font
 substitution can cost real text. Pixel mode omits generated text, frames, link addresses and
-code language hints. It fails the page if a detected linked stylesheet cannot be fetched
-for a web target, screenshot analysis fails, or the page exceeds the measurement budget
-(1,280 px wide, up to 16,000 px high, 200,000 candidate UTF-16 units, 20,000 boxes and
-40 million total box pixels). There is no automatic fallback. A blank result can mean
-a page needs JavaScript. Inspect it before relying on it.
+code language hints.
+
+For Markdown input, pixel mode soft-wraps fenced and indented code so long commands
+can fit on screen. The extra line breaks exist only in the browser. A command written
+on one line stays on one line in the output. Author styles can override wrapping.
+Handwritten HTML `<pre>` blocks keep their own layout.
+
+The viewport is 1,280 CSS pixels wide. Pixel mode allows heights up to
+**32,000 px for Markdown** and **16,000 px for HTML**. Taller documents can cost more time and
+memory. The other limits are 200,000 candidate UTF-16 units, 20,000 boxes and 40 million
+total box pixels. If a page exceeds a limit, a detected linked stylesheet cannot be
+fetched for a web target, or screenshot analysis fails, the reader returns an error
+with no Markdown. There is no automatic fallback. A blank result can mean a page needs
+JavaScript. Inspect it before relying on it.
 
 For both modes, syntax highlighting inside code is stripped after checking each text
 node. A table containing a multiline code block becomes a sequence of cells in reading
