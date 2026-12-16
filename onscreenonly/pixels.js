@@ -4,7 +4,8 @@
 'use strict';
 
 // Runs inside the document. Using Highlights leaves layout and DOM order intact.
-async function prepare() {
+async function prepare(longMarkdown) {
+  const maxBoxes = longMarkdown === true ? 24000 : 20000;
   for (const animation of document.getAnimations()) animation.pause();
   await document.fonts.ready;
   scrollTo({left: 0, top: 0, behavior: 'instant'});
@@ -47,7 +48,7 @@ async function prepare() {
       if (rects) {
         for (const [l, t, r, b] of rects) {
           area += (r - l) * (b - t);
-          if (boxes.length >= 20000 || area > 40000000) throw Error('box budget exceeded');
+          if (boxes.length >= maxBoxes || area > 40000000) throw Error('box budget exceeded');
           boxes.push([id, l, t, r, b]);
         }
         const range = document.createRange();
@@ -114,8 +115,8 @@ async function compare({images, width, height, boxes}) {
   });
 }
 
-module.exports = async function verify(page, evaluate, cdp, humanView) {
-  await evaluate(prepare);
+module.exports = async function verify(page, evaluate, cdp, humanView, longMarkdown) {
+  await evaluate(prepare, longMarkdown);
   const options = {read: true, probe: true};
   await evaluate(humanView, options);
   const {boxes, count} = await evaluate(() => globalThis.pixelCheck.layout());
@@ -144,10 +145,10 @@ module.exports = async function verify(page, evaluate, cdp, humanView) {
     const clip = {x: left, y: top, width: right - left, height: bottom - top, scale: 1};
     const regions = local.map(([i, l, t, r, b, id]) =>
       [i, l - left, t - top, r - left, b - top, id]);
-    // On longer documents spend fewer CPU cycles compressing each PNG.
-    // The bytes stay local. Short pages keep the smaller encoding.
+    // Every clip fits in the viewport. Avoid the cost of capturing beyond
+    // it on long Markdown reads. Keep small PNGs on single-strip pages.
     const capture = async () => (await cdp.send('Page.captureScreenshot', {
-      format: 'png', clip, captureBeyondViewport: true, optimizeForSpeed: height > tile,
+      format: 'png', clip, captureBeyondViewport: !longMarkdown, optimizeForSpeed: height > tile,
     })).data;
     const original = await capture();
     await evaluate(() => globalThis.pixelCheck.mask(true));

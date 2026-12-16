@@ -31,6 +31,12 @@ def check(command, cwd, env):
     pages = json.loads(run("read", "--json", name, "-", data="# 표준 입력\n"))
     assert [p["markdown"] for p in pages] == ["# 첫 실행", "# 표준 입력"], pages
 
+    # Exercise an offset screenshot near the end of a very tall viewport.
+    (cwd / name).write_text('<div style="height:36000px"></div>\n\nLast line\n', encoding="utf-8")
+    env = dict(env, ONSCREENONLY_LONG_MARKDOWN="1")
+    [long_page] = json.loads(run("read", "--verify-pixels", "--json", name))
+    assert long_page["markdown"] == "Last line", long_page
+
     requests = [{"jsonrpc": "2.0", "id": key, "method": method}
                 for key, method in [(1, "initialize"), ("확인", "ping"), (2, "tools/list")]]
     data = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in requests)

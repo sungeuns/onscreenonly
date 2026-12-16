@@ -9,6 +9,7 @@ writes them out as Markdown with headings, lists, links, tables and code blocks.
 With verify_pixels=True, author scripts are disabled and candidate text must also change
 the painted image. Both modes run locally without a model or API key.
 """
+import os
 import re
 import unicodedata
 
@@ -122,10 +123,12 @@ def read_pages(pages, concurrency=4, timeout=None, renderer=None, verify_pixels=
     items = [{"id": str(i), "kind": kind, "content": content, "mode": "read", "verifyPixels": verify_pixels,
               "base": name if name.startswith(("http://", "https://")) else ""}
              for i, (name, content, kind) in enumerate(pages)]
-    # Pixel checks retain three images of a tile per worker. Bound peak memory on big batches.
+    # Pixel checks retain three images per worker. Use one worker for taller
+    # viewports. A caller supplying a running Renderer controls its own pool.
+    if verify_pixels:
+        concurrency = 1 if os.environ.get("ONSCREENONLY_LONG_MARKDOWN") == "1" else max(1, min(2, concurrency))
     try:
-        res = render(items, concurrency=min(2, concurrency) if verify_pixels else concurrency,
-                     timeout=timeout, renderer=renderer)
+        res = render(items, concurrency=concurrency, timeout=timeout, renderer=renderer)
     except RuntimeError:
         reason = "pixel verification failed" if verify_pixels else "renderer unavailable, run onscreenonly doctor"
         return [{"name": name, "error": reason, "markdown": "", "removed": {}, "summary": ""}
