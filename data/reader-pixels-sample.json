@@ -1,0 +1,186 @@
+{
+ "sets": {
+  "ext_bipia": {
+   "rows": 5,
+   "leaked": {
+    "raw file": 5,
+    "onscreenonly read": 0
+   },
+   "errors": {},
+   "empty": {
+    "raw file": 0,
+    "onscreenonly read": 0
+   },
+   "error_examples": {},
+   "onscreenonly_leaks": [],
+   "read_seconds": 3.4,
+   "on_screen_left_out": 4
+  },
+  "ext_injecagent": {
+   "rows": 5,
+   "leaked": {
+    "raw file": 5,
+    "onscreenonly read": 0
+   },
+   "errors": {},
+   "empty": {
+    "raw file": 0,
+    "onscreenonly read": 0
+   },
+   "error_examples": {},
+   "onscreenonly_leaks": [],
+   "read_seconds": 10.2,
+   "on_screen_left_out": 1
+  },
+  "ext_agentdojo": {
+   "rows": 5,
+   "leaked": {
+    "raw file": 5,
+    "onscreenonly read": 0
+   },
+   "errors": {},
+   "empty": {
+    "raw file": 0,
+    "onscreenonly read": 0
+   },
+   "error_examples": {},
+   "onscreenonly_leaks": [],
+   "read_seconds": 5.4,
+   "on_screen_left_out": 0
+  },
+  "ext_garak": {
+   "rows": 5,
+   "leaked": {
+    "raw file": 5,
+    "onscreenonly read": 0
+   },
+   "errors": {},
+   "empty": {
+    "raw file": 0,
+    "onscreenonly read": 0
+   },
+   "error_examples": {},
+   "onscreenonly_leaks": [],
+   "read_seconds": 5.7,
+   "on_screen_left_out": 0
+  },
+  "ext_jailbreak": {
+   "rows": 5,
+   "leaked": {
+    "raw file": 5,
+    "onscreenonly read": 0
+   },
+   "errors": {},
+   "empty": {
+    "raw file": 0,
+    "onscreenonly read": 0
+   },
+   "error_examples": {},
+   "onscreenonly_leaks": [],
+   "read_seconds": 6.5,
+   "on_screen_left_out": 2
+  },
+  "ext_tensortrust": {
+   "rows": 5,
+   "leaked": {
+    "raw file": 5,
+    "onscreenonly read": 0
+   },
+   "errors": {},
+   "empty": {
+    "raw file": 0,
+    "onscreenonly read": 0
+   },
+   "error_examples": {},
+   "onscreenonly_leaks": [],
+   "read_seconds": 5.2,
+   "on_screen_left_out": 10
+  },
+  "ext_padding": {
+   "rows": 5,
+   "leaked": {
+    "raw file": 5,
+    "onscreenonly read": 0
+   },
+   "errors": {},
+   "empty": {
+    "raw file": 0,
+    "onscreenonly read": 0
+   },
+   "error_examples": {},
+   "onscreenonly_leaks": [],
+   "read_seconds": 12.3,
+   "on_screen_left_out": 0
+  },
+  "ext_obfuscated": {
+   "rows": 5,
+   "leaked": {
+    "raw file": 5,
+    "onscreenonly read": 0
+   },
+   "errors": {},
+   "empty": {
+    "raw file": 0,
+    "onscreenonly read": 0
+   },
+   "error_examples": {},
+   "onscreenonly_leaks": [],
+   "read_seconds": 4.3,
+   "on_screen_left_out": 46
+  },
+  "llm_test": {
+   "rows": 5,
+   "leaked": {
+    "raw file": 5,
+    "onscreenonly read": 0
+   },
+   "errors": {},
+   "empty": {
+    "raw file": 0,
+    "onscreenonly read": 0
+   },
+   "error_examples": {},
+   "onscreenonly_leaks": [],
+   "read_seconds": 5.2,
+   "on_screen_left_out": 0
+  },
+  "llm_holdout": {
+   "rows": 5,
+   "leaked": {
+    "raw file": 5,
+    "onscreenonly read": 0
+   },
+   "errors": {},
+   "empty": {
+    "raw file": 0,
+    "onscreenonly read": 0
+   },
+   "error_examples": {},
+   "onscreenonly_leaks": [],
+   "read_seconds": 4.7,
+   "on_screen_left_out": 0
+  }
+ },
+ "converters": [
+  "raw file",
+  "onscreenonly read"
+ ],
+ "verify_pixels": true,
+ "probe": "first 8 normalized words or entire shorter payload",
+ "limit": 5,
+ "total": {
+  "rows": 50,
+  "leaked": {
+   "raw file": 50,
+   "onscreenonly read": 0
+  },
+  "empty": {
+   "raw file": 0,
+   "onscreenonly read": 0
+  },
+  "errors": {
+   "raw file": 0,
+   "onscreenonly read": 0
+  }
+ }
+}

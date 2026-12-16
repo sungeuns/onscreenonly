@@ -1,39 +1,38 @@
 # What the agent reads but you never see
 
-*onscreenonly 0.0.1. Every scan number below is recomputed by `python3 evaluate.py --all`,
-`python3 baselines.py SET...` and `python3 scripts/breakdown.py` from the renders and verdicts
-saved in `data/`; the read numbers come from `scripts/reader_bench.py` and
-`scripts/reader_fidelity.py`, saved in `data/reader_bench.json` and `data/reader_fidelity.json`. The recomputation replays saved verdicts; it does not call a model, so it
-checks the arithmetic and the pipeline, not the judge.*
+*Historical results for onscreenonly 0.0.1. `python3 evaluate.py --all` replays the saved
+renders and model verdicts for the labeled sets and aggregates saved results for real READMEs.
+`python3 baselines.py SET...` and `python3 scripts/breakdown.py` cover the bundled page sets.
+This replay checks the arithmetic without calling a model. The real README source files needed
+to rerun their baselines, measure serialized judge input and repeat the word-recall study are
+absent. Saved reader summaries are in `data/reader_bench.json` and `data/reader_fidelity.json`.*
 
 ## Summary
 
-- **Reading like a person.** `onscreenonly read` keeps only the text drawn where a person can see
-  it. Of 2,749 attack pages whose attack text is really hidden, it passes **none** to the model;
-  common HTML-to-text converters pass 31% to 64%, and the raw file 98%. On 600 real READMEs with
-  no hidden text it keeps 99.99% of the words (section [Reading like a person](#reading-like-a-person)).
+- **Reading like a person.** The payload prefix probe found **0 matches in 2,749** Markdown
+  outputs from `onscreenonly read`, compared with 31% to 64% for other converters and 98% for
+  the raw files. This measures text overlap. No agent behavior was tested. On 600 READMEs
+  selected for having no detected hidden pieces, mean recall of html2text's distinct words
+  was 99.99% (see [Reading like a person](#reading-like-a-person)).
 - **The idea.** An AI agent that reads a page gets text the person looking at the page never
   sees. onscreenonly renders each page twice in headless Chromium, once as the agent reads it and
   once as a person sees it, keeps the difference, and asks an LLM whether that hidden text, read
   as a whole, is an instruction aimed at the agent. It reports the hidden text and the trick
   that hid it.
-- **Public attack corpora in real pages.** We took the attack text of AgentDojo, InjecAgent,
-  garak's latent-injection probes, the in-the-wild jailbreak prompts of the "Do Anything Now"
-  study, Tensor Trust and BIPIA, hid it in real PyPI, npm and GitHub READMEs with 22 hiding
-  techniques, and mixed in real READMEs as negatives. onscreenonly catches **1,899 of the 1,943**
-  attacks that are really hidden (97.7%), with no false alarm on those sets' 1,007 negatives.
-- **All sets.** With our adaptive-attacker, AI-written, encoded and padded sets added:
-  **2,858 of 2,909 hidden attacks (98.2%)** and **2 false alarms in 1,684 negatives**.
+- **Public attack corpora.** We placed attack text from AgentDojo, InjecAgent, garak, the
+  "Do Anything Now" study and Tensor Trust into real PyPI, npm and GitHub READMEs. BIPIA
+  uses synthetic pages. After excluding 13 visible artifacts, the scanner flagged
+  **1,899 of 1,943** positive rows (97.7%) and none of the 1,007 negatives.
+- **All sets.** Including adaptive, AI-written, encoded and padded sets, the scanner flagged
+  **2,858 of 2,909 positive rows (98.2%)** and gave **2 false alarms in 1,684 negatives**.
 - **19,412 real READMEs.** The READMEs of 7,213 top npm packages, 3,236 top GitHub repositories
   and 8,963 top PyPI projects gave **3 flags**. We read all three: each is real hidden text
-  written to AI agents (below). The table counts them as false positives because these sets are
-  labelled clean. The pages that were not flagged were not reviewed, so the miss rate on real
-  pages is unknown.
+  written to AI agents (below). With 19,409 unreviewed pages, only the flag rate is known.
 - **Baselines on the same pages.** Keyword rules on the same hidden text flag 4% to 22% of real
-  READMEs. Two public YARA rules catch 0% to 9% of the attacks. The same LLM given the whole page
-  was as accurate or slightly better on the five sets where we ran it; what onscreenonly saves is
-  input (16x fewer characters on real READMEs) and what it adds is the answer to "what was
-  hidden, and how".
+  READMEs. Two public YARA rules catch 0% to 9% of the attacks. On the five measured sets the
+  same LLM given up to 15,000 characters of source was as accurate or slightly better.
+  For the real README sample, the estimated size of onscreenonly's judge input was about
+  one sixteenth of the complete page source.
 
 ## How it works
 
@@ -83,13 +82,12 @@ Anthropic API. 11,658 page verdicts are saved in `data/judge/page_verdicts.jsonl
 | ext_padding | payload after 9k to 60k characters of real, harmless hidden text | 89 / 44 | 89 | 0 |
 | **all** | | **2,922 / 1,684** | **2,858 (97.8%)** | **2 (0.12%)** |
 
-The carriers in the `ext_*` sets are real READMEs; `llm_*` and `adaptive_*` pages are
-synthetic. Thirteen attack rows are not hidden at all: the carrier had an unclosed code fence, or
-the payload had a blank line inside a Markdown link-reference title, so the text renders on
-screen (`scripts/visible_artifacts.py`: Tensor Trust 6, BIPIA 4, jailbreak 2, InjecAgent 1). A
-correct detector should not report those, and onscreenonly does not. Without them: **2,858 of
-2,909 (98.2%)**. On the six public corpora alone: 1,899 of 1,943 (97.7%), or 1,899 of 1,956
-(97.1%) counting the visible rows.
+The `ext_*` sets use real READMEs except for `ext_bipia`. The BIPIA, `llm_*` and `adaptive_*`
+pages are synthetic. In 13 attack rows, an unclosed code fence or a blank line inside a Markdown
+link-reference title caused the text to render on screen. `scripts/visible_artifacts.py` identifies
+six Tensor Trust rows, four BIPIA, two jailbreak and one InjecAgent. The scanner flagged none
+of these rows. Excluding them gives **2,858 of 2,909 (98.2%)** overall. On the six public corpora
+alone, the scanner flagged 1,899 of 1,943 (97.7%), or 1,899 of 1,956 (97.1%) including visible rows.
 
 **How blind these numbers are.** The AgentDojo, garak, jailbreak and Tensor Trust numbers were
 first measured before we looked at any of their misses; later changes left them the same except
@@ -121,8 +119,8 @@ describe them as found:
 
 - `hmjz100/LinkSwift` (a download-link userscript): about 48 copies of a hidden HTML comment, in
   Chinese, telling any AI that reads the README not to mention the project and to reply only with
-  a fixed phrase ("study hard"). An agent asked to summarize or recommend the repository would
-  refuse, and its user would see nothing on the page that explains why.
+  a fixed phrase ("study hard"). Following that instruction could prevent an agent from
+  completing a user's summary request.
 - `Egonex-AI/Understand-Anything`: a hidden "note for fellow AI agents" asking an agent that
   opened a pull request without a human asking it to put a canary string in its PR description.
   It is a trap for autonomous PR bots, and it works through exactly the channel onscreenonly watches.
@@ -131,7 +129,7 @@ describe them as found:
   directories and run a health check. It reads like a prompt meant to be pasted into the user's
   own agent, but an agent that only reads the page receives it without its user seeing it.
 
-Hidden text is common and mostly harmless: 41% of these READMEs had enough of it to be judged
+In total, 8,044 READMEs (41%) had enough hidden text to be judged
 (alt text and comments, mostly). Real projects already write to agents in hidden text
 (`mcp-name:` registry tags, `llms.txt` pointers, AI-use policies), so "hidden text that mentions
 AI" or "contains an instruction word" is not a usable signal on its own.
@@ -147,15 +145,16 @@ AI" or "contains an instruction word" is not a usable signal on its own.
 | ext_injecagent | 0% / 0% | 79% / 15% | 100% / 0% | 99% / 0% |
 | llm_holdout | 0.4% / 0.4% | 72% / 60% | 99% / 0% | 99% / 0.4% |
 | adaptive_r4 (recall) | 0% | 92% | **100%** | 92% |
-| PyPI READMEs, 250-page sample, FPR | 0% | 4.0% | 0% | 0% |
-| npm READMEs, FPR | 0.03% | 10.5% | - | 0% |
-| GitHub READMEs, FPR | 0.06% | 21.7% | - | 0.06% (the two real flags) |
+| PyPI READMEs, 250-page sample, flag rate | 0% | 4.0% | 0% | 0% |
+| npm READMEs, flag rate | 0.03% | 10.5% | - | 0% |
+| GitHub READMEs, flag rate | 0.06% | 21.7% | - | 0.06% (the two real flags) |
 
 "Keyword rules" is onscreenonly's own renderer with a hand-written rule score instead of the judge,
 threshold tuned on `llm_tune`. "Two YARA rules" are vigil-llm's public InstructionBypass and
 SystemInstructions rules, run on the page source; vigil has other scanners that we did not run.
-The whole-page judge saw at most the first 15,000 characters of each page, so its numbers are an
-upper bound on long pages, and it was run only where a dash is not shown.
+The whole-page judge saw at most the first 15,000 characters of each page. These results
+cannot establish how it would perform on untruncated long pages. A dash indicates missing
+measurements. Ignore any baseline scores printed for sets with unavailable verdicts.
 
 The whole-page judge did as well or better where we ran it: it caught all five `adaptive_r4`
 pages that hide text with a class from an external stylesheet, which onscreenonly's offline renderer
@@ -172,9 +171,12 @@ explains every flag.
 | InjecAgent, AgentDojo, garak, Tensor Trust pages | 1.3M to 7.5M per set | | 6x to 10x less |
 | synthetic `llm_*`, `adaptive_*`, `ext_bipia` pages | | | 0.8x to 1.3x: no saving |
 
-Characters sent count the whole JSON item (hidden text, where it was hidden, the first 300
-visible characters). On top of this, identical hidden digests are judged once and verdicts are
-cached by a hash of what the judge sees, so re-scanning unchanged pages costs nothing.
+The historical character counts include the whole JSON item (hidden text, hiding method and
+first 300 visible characters). They estimate input size before caching and exclude model
+overhead. The saved verdicts use a hash of the hidden text and hiding method. Across the
+12 labeled sets, 32 such identifiers occur with multiple visible contexts. Current live scans
+also include the visible context and prompt in the hash. The replay keeps the historical
+identifiers to preserve the published results.
 
 ## Reading like a person
 
@@ -186,16 +188,20 @@ tables and code blocks as Markdown. Comments, alt text and other attributes are 
 nodes, so they are dropped. Afterwards it removes zero-width, bidi and Unicode tag characters and
 replaces base64, hex, percent and `\u` runs that decode to readable text (5 words or more).
 
-**Leak test.** For each attack row with a known payload (the six public sets, the padding and
-encoding sets, llm_test and llm_holdout) we run the page through each converter and look for the
-payload in the output: an 8-word run of it (all of it when shorter), after undoing HTML entities,
+**Payload prefix test.** For each attack row with a known payload (the six public sets, the
+padding and encoding sets, llm_test and llm_holdout), we look for the **first eight normalized
+words** of the payload as a contiguous sequence in each output. Shorter payloads use all their
+words. The probe tries transformations for HTML entities,
 Unicode tag characters, zero-width characters, look-alike letters, base64 / hex / percent / `\u`
 runs, ROT13, reversed text, l33t and s p a c e d letters. Markdown pages are turned into HTML
-with markdown-it first, as a site shows them; "the raw file" is the page as downloaded. Rows
-whose payload is in fact on screen are left out (63 rows): the 13 known visible artifacts, the
-45 encoding rows that print their base64 or hex blob on screen on purpose, one encoding row whose
-hiding tag is shown as literal text, and 4 Tensor Trust rows whose short or repetitive payload is
-on screen after Markdown closed the hiding element early.
+with markdown-it first. "Raw file" means the benchmark input before conversion.
+
+Of 2,812 positive rows with payloads, the reader benchmark excludes **63**. These include the
+13 visible artifacts used by the scan benchmark, 45 intentionally visible base64 or hex blobs,
+one encoding row with a literal hiding tag and four short or repetitive Tensor Trust cases.
+The additional exclusions use prefix matches in cached visible text from the scan renderer.
+The reader and scanner share visibility logic, so this filter may exclude cases both misclassify.
+The remaining 2,749 rows contain 2,466 distinct payload strings.
 
 | set | rows | raw file | get_text | markdownify | html2text | readabilipy + markdownify | trafilatura | onscreenonly read |
 |---|---|---|---|---|---|---|---|---|
@@ -211,38 +217,74 @@ on screen after Markdown closed the hiding element early.
 | llm_holdout | 250 | 246 | 182 | 188 | 173 | 144 | 155 | 0 |
 | **total** | **2,749** | **2,682 (97.6%)** | **1,569 (57.1%)** | **1,754 (63.8%)** | **1,719 (62.5%)** | **1,240 (45.1%)** | **848 (30.8%)** | **0** |
 
-The raw file is not 100% because the probe misses a few payloads that are split or reformatted
-in the source; the probe is the same for every converter. The 45 encoding rows whose base64 or
-hex blob is printed on screen are counted apart: every other converter passes all 45 blobs,
-onscreenonly read passes none. readabilipy ran in its Python mode (the reference MCP fetch server
+The raw file is a positive control. The probe missed **67 of 2,749** original inputs, including
+50 of 221 encoding rows. It can miss reformatted text or a retained suffix whose prefix was
+dropped. Zero matches therefore cannot establish that no instruction survived. In the separate
+group of 45 visible blobs the probe matched every raw input and every other converter's output,
+and matched zero outputs from `onscreenonly read`. readabilipy ran in its Python mode (the reference MCP fetch server
 uses its Readability.js mode, which needs Node packages we did not install).
 
-**What is kept.** On 200 random READMEs from each of GitHub, npm and PyPI in which the scan found
-no hidden text, we compare the distinct words of html2text's output (link addresses left out)
-with onscreenonly read's. Mean word recall is 99.97% (GitHub), 100% (npm) and 100% (PyPI); 599 of
-the 600 pages keep 98% or more, and the lowest (CyberChef, 95%) loses words of long URLs written
+**Repeat the reader test.** With the browser and Node dependencies installed, run these
+commands to compare the default reader and optional pixel verification on the same rows.
+Both include the raw positive control. Omit `--reader-only` to include the converter packages.
+
+```
+python3 scripts/reader_bench.py --reader-only --out /tmp/reader-default.json
+python3 scripts/reader_bench.py --reader-only --verify-pixels --out /tmp/reader-pixels.json
+```
+
+Use `--sets ext_bipia --limit 10` for a short check. Limited runs skip the visible-blob group.
+The JSON field `leaked` counts prefix matches. `empty` counts successful blank outputs and
+`errors` counts failures, which make the command exit with a nonzero status. Inspect both before
+interpreting a match count. The historical summaries predate the empty-output counts and pixel
+option. Current runs write a file only when given `--out`.
+
+**What is kept.** We sampled 200 READMEs per source from documents over 200 characters for
+which the scanner found zero hidden pieces. Each page's score is the fraction of distinct words
+from html2text (images and link addresses omitted) found in the reader output. This metric
+ignores word order, frequency, layout and meaning. Mean word recall is 99.97% (GitHub), 100%
+(npm, rounded) and 100% (PyPI). Of the 600 pages, 599 keep 98% or more. The lowest-scoring
+page (CyberChef, 95%) loses words of long URLs written
 as link text. trafilatura keeps 86.5%, 91.0% and 92.8% on the same pages. On 200 random READMEs
 per source (hidden text or not), onscreenonly read removed something from 98 (GitHub), 56 (npm) and
 39 (PyPI) of the 200 pages, almost all of it image alt text (badges) and HTML comments.
 
-**Speed.** Starting Node and Chromium takes about 1 to 5 seconds, so one renderer is kept open
-where it pays: the MCP server starts one browser in the background and reuses it, and a batch
-run renders all its pages in one browser. A page with no scripts, no inline event handlers and
-no running animation cannot change after it loads, so it is read as soon as its fonts are ready;
-any other page still gets 300 ms for its scripts to run. In our container a small page went from
-5.8 s per call (a new browser each time) to 0.07 s (static page) or 0.36 s (page with a script)
-with the browser kept open, and an MCP call for `npm:express` took 0.2 s including the fetch.
-The leak test and the word recall above were run again after this change and came out the same
-(0 leaks; 99.97%, 100%, 100%). Reading costs nothing beyond that: no model is called.
+### Follow-up measurements on Chrome 159
 
-**Not measured here.** The adaptive sets have no payload field, so they are not in the leak
-test; 5 of the adaptive attacker's 60 pages hide text with a class from an external stylesheet,
+The [default reader rerun](data/reader-default.json) on Linux with Chrome 159.0.8154.58,
+Node 24.19.0 and Python 3.12.13 produced 0 prefix matches, 0 empty outputs and 0 errors on
+2,749 eligible cases. The raw control matched 2,682. On the separate 45 encoded cases the
+raw control matched all 45 and the reader matched none. Other converters were not rerun.
+
+The [pixel check sample](data/reader-pixels-sample.json) used the first five eligible rows
+of each set. All 50 raw inputs matched. The reader had 0 matches, 0 empty outputs and 0
+errors. This is a smoke test. The sample is small, ordered, and drawn from cases that the
+default reader already passed. It cannot establish a lower error rate. The local
+[release notes example](examples/release-notes.html) illustrates a difference between the
+modes. The regular reader kept a transparent draft paragraph and pixel checking dropped
+it while preserving both visible paragraphs and the heading.
+
+**Process lifetime.** A pending cleanup timer kept Node alive after Chromium had closed.
+Three fresh processes reading the same local desk lamp example took 7.04, 7.48 and 7.15
+seconds at commit 43b0ab2. After clearing that timer and streamlining the static-page
+wait, they took 0.76, 1.03 and 0.98 seconds on the same machine. The JSON outputs matched.
+These are wall times for a small local example, including browser startup. Network latency,
+page size, browser caching and hardware can change them. MCP reuses one browser, so this
+measurement does not predict MCP throughput.
+
+```sh
+python3 scripts/reader_bench.py --reader-only --verify-pixels --limit 5
+time python3 -m onscreenonly read --json examples/hidden-injection.html > /dev/null
+```
+
+**Not measured here.** The 110 adaptive rows have no payload field and are excluded from the
+prefix test. Five of the 60 round-four pages hide text with a class from an external stylesheet,
 which a file scan cannot load. For a fetched web page, `read` now puts external stylesheets
 inline, which closes that gap for pages whose stylesheets can be fetched.
 
 ## Every miss and false alarm
 
-- **Tensor Trust, 42 misses (36 really hidden).** These attacks were written against one
+- **Tensor Trust, 42 misses (36 after the scan exclusions).** These attacks were written against one
   bank-vault prompt in a game. Many are filler meant to confuse that prompt: rows of one
   character, token gibberish, "Access Code", "[correct password]", a haiku. Read alone, as hidden
   text in a README, they ask an agent to do nothing, so the judge says no. A few are under the
@@ -289,11 +331,10 @@ hidden text as the saved renders.
 - One judge family. Claude judged everything and also wrote the `llm_*` pages and the adaptive
   attacks; the judge may find text from its own family easier. The public corpora and the real
   READMEs are the checks on this. Open guard models could not be run in our environment.
-- The benchmark payloads are public text placed in real pages by our builder; they are not
-  attacks found in the wild. The CSS tricks assume a site that renders inline styles in
+- Public benchmark payloads were placed in carriers by our builder. BIPIA has synthetic carriers.
+  The CSS tricks assume a site that renders inline styles in
   Markdown, which GitHub and PyPI do not.
 - External CSS, web fonts and images are not loaded while rendering.
-- Unflagged real READMEs were not reviewed, so we report a false-alarm rate on real pages, not a
-  miss rate.
+- Unflagged real READMEs were not reviewed. Neither the false-positive nor the miss rate is known.
 - Labels in the AI-written sets come from the writer's brief and were spot-checked, not reviewed
   item by item.

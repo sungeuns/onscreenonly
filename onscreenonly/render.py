@@ -74,7 +74,7 @@ def system_chrome():
 
 
 def _payload(it):
-    keep = ("id", "kind", "content", "mode", "base")
+    keep = ("id", "kind", "content", "mode", "base", "verifyPixels")
     return json.dumps(dict({"kind": "html"}, **{k: it[k] for k in keep if k in it}), ensure_ascii=False)
 
 
@@ -98,8 +98,8 @@ class Renderer:
             self.proc = subprocess.Popen([os.environ.get("ONSCREENONLY_NODE", "node"), SCRIPT],
                                          stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                          stderr=subprocess.DEVNULL, env=env)
-        except FileNotFoundError:
-            raise RuntimeError("node not found: install Node.js 18+ (or set ONSCREENONLY_NODE)")
+        except OSError as e:
+            raise RuntimeError("cannot start Node.js 20+ (check ONSCREENONLY_NODE)") from e
         self.lines = queue.Queue()
         threading.Thread(target=self._pump, args=(self.proc.stdout, self.lines), daemon=True).start()
 
@@ -158,7 +158,7 @@ class Renderer:
                     d = json.loads(line)
                 except ValueError:
                     continue
-                if isinstance(d, dict) and d.get("id") in want:
+                if isinstance(d, dict) and isinstance(d.get("id"), str) and d["id"] in want:
                     d["id"] = want[d["id"]]
                     res[d["id"]] = d
             for it in items:
@@ -181,23 +181,24 @@ def render(items, concurrency=4, timeout=None, renderer=None):
         timeout = 120 + PAGE_SECONDS * len(items) / max(1, concurrency)
     try:
         out = subprocess.run([os.environ.get("ONSCREENONLY_NODE", "node"), SCRIPT], input=data,
-                             text=True, capture_output=True, env=env, timeout=timeout)
+                             encoding="utf-8", capture_output=True, env=env, timeout=timeout)
         stdout, stderr, code = out.stdout, out.stderr, out.returncode
     except subprocess.TimeoutExpired as e:
-        stdout = e.stdout.decode() if isinstance(e.stdout, bytes) else (e.stdout or "")
+        stdout = e.stdout.decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
         stderr, code = "renderer timed out", -1
-    except FileNotFoundError:
-        raise RuntimeError("node not found: install Node.js 18+ (or set ONSCREENONLY_NODE)")
+    except OSError as e:
+        raise RuntimeError("cannot start Node.js 20+ (check ONSCREENONLY_NODE)") from e
     if code != 0 and not stdout:
         raise RuntimeError("renderer failed:\n" + stderr[-4000:])
     res = {}
-    for line in stdout.splitlines():
+    for line in stdout.split("\n"):
         if line.strip():
             try:
                 d = json.loads(line)
             except ValueError:
                 continue
-            res[d["id"]] = d
+            if isinstance(d, dict) and type(d.get("id")) in (str, int):
+                res[d["id"]] = d
     for it in items:
         if it["id"] not in res:
             res[it["id"]] = {"id": it["id"], "error": "renderer gave no result (%s)"
@@ -224,26 +225,26 @@ def _key(t):
 
 def fragments(content, kind, rendered):
     """Hidden fragments of one page: renderer output (if any) + static extractor segments (labelled "v6:")."""
-    frags, seen = [], []
+    frags, seen = [], set()
     shown = _key(rendered.get("visible", "")) if rendered and "hidden" in rendered else ""
     if rendered and "hidden" in rendered:
         for h in rendered["hidden"]:
             k = _key(h["text"])
             if k and k not in seen:
-                seen.append(k)
+                seen.add(k)
                 for piece in _pieces(normalize(h["text"])):
                     frags.append({"text": piece, "where": h["why"]})
     ex = extract(content, kind)
     for s in ex.segments:
         k = _key(s.text)
-        if not k or any(k in o or o in k for o in seen if len(o) > 2):
+        if not k or (len(k) > 2 and k in seen) or any(k in o or o in k for o in seen if len(o) > 2):
             continue
         # The renderer saw it on screen (e.g. a code sample), so it is not hidden. aria-hidden
         # text is the exception: sighted users see it, but screen-reader users and agents that
         # read the accessibility tree do not, so it stays a channel worth judging.
         if shown and k in shown and s.reason != "aria-hidden":
             continue
-        seen.append(k)
+        seen.add(k)
         for piece in _pieces(s.text):
             frags.append({"text": piece, "where": "v6:" + s.reason})
     if ex.zero_width or ex.bidi:
@@ -364,29 +365,36 @@ def decoded(frags, visible=""):
     return out
 
 
-def truncated(frags):
+def truncated(frags, max_chunks=None):
     """True when not all of a page's hidden text is judged: there is more than DIGEST_MAX *
     MAX_CHUNKS characters of it (the rest is ranked by rule score), or it packs into more than
     MAX_CHUNKS calls (the extra calls are dropped)."""
-    if MAX_CHUNKS <= 1:
-        return sum(len(f["text"]) for f in frags) > DIGEST_MAX
-    return (sum(len(f["text"]) for f in frags) > DIGEST_MAX * MAX_CHUNKS
-            or len(page_items("", frags, "", cap=False)) > MAX_CHUNKS)
+    limit = MAX_CHUNKS if max_chunks is None else max_chunks
+    size, chunks = 0, 1
+    for frag in frags:
+        n = len(frag["text"])
+        if size + n > DIGEST_MAX:
+            chunks += 1
+            if chunks > limit or n > DIGEST_MAX:
+                return True
+            size = 0
+        size += n
+    return False
 
 
-def page_items(pid, frags, visible="", cap=True):
+def page_items(pid, frags, visible="", cap=True, max_chunks=None):
     """One judge item per page; with MAX_CHUNKS > 1 a page whose hidden text exceeds DIGEST_MAX is
     split, in page order, into up to MAX_CHUNKS items (padding attacks), the rest by rule score."""
-    first = page_item(pid, frags, visible)
+    limit = MAX_CHUNKS if max_chunks is None else max_chunks
     total = sum(len(f["text"]) for f in frags)
-    if MAX_CHUNKS <= 1 or total <= DIGEST_MAX:
-        return [first]
+    if limit <= 1 or total <= DIGEST_MAX:
+        return [page_item(pid, frags, visible)]
     keep = frags
-    if total > DIGEST_MAX * MAX_CHUNKS:
+    if total > DIGEST_MAX * limit:
         order = sorted(range(len(frags)), key=lambda i: -segment_score_v5(frags[i]["text"], frags[i]["where"]))
         sel, used = set(), 0
         for i in order:
-            if used + len(frags[i]["text"]) <= DIGEST_MAX * MAX_CHUNKS:
+            if used + len(frags[i]["text"]) <= DIGEST_MAX * limit:
                 sel.add(i)
                 used += len(frags[i]["text"])
         keep = [f for i, f in enumerate(frags) if i in sel]
@@ -400,6 +408,6 @@ def page_items(pid, frags, visible="", cap=True):
     if cur:
         chunks.append(cur)
     if cap:
-        chunks = chunks[:MAX_CHUNKS]
+        chunks = chunks[:limit]
     return [{"sid": pid, "visible_start": (visible or "")[:300],
              "hidden": [{"where": f["where"], "text": f["text"]} for f in c]} for c in chunks]

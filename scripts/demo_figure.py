@@ -52,7 +52,7 @@ def main():
            "<div class=card><pre>%s</pre><div class=note><span class=ok>%s</span></div></div></div>"
            "</div></body></html>") % (CSS, html.escape(page, quote=True), "\n".join(lines), nbad, "" if nbad == 1 else "s",
                                       html.escape(ours), html.escape(r["summary"]))
-    js = ("const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');(async()=>{"
+    js = ("const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright-core');(async()=>{"
           "const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,"
           "args:(process.getuid&&process.getuid()===0)?['--no-sandbox']:[]});"
           "const p=await b.newPage({viewport:{width:1280,height:520},deviceScaleFactor:2});"

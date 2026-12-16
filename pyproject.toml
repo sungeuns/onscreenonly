@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,7 +8,7 @@ version = "0.0.1"
 description = "Find text that AI agents read but people do not see, and judge whether it is a prompt injection."
 readme = "README.md"
 requires-python = ">=3.9"
-license = {text = "MIT"}
+license = "MIT"
 keywords = ["prompt-injection", "llm", "ai-agents", "security", "hidden-text", "readme", "mcp"]
 classifiers = [
     "Development Status :: 3 - Alpha",
@@ -32,4 +32,4 @@ Homepage = "https://github.com/sungeuns/onscreenonly"
 packages = ["onscreenonly"]
 
 [tool.setuptools.package-data]
-onscreenonly = ["render.js"]
+onscreenonly = ["render.js", "pixels.js"]
