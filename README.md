@@ -43,8 +43,9 @@ npx github:sungeuns/onscreenonly read --verify-pixels README.md
 npx github:sungeuns/onscreenonly doctor
 ```
 
-`read` writes Markdown to stdout and the removal summary to stderr. Add `--json` for
-structured output. In a clone, run `npm ci --ignore-scripts` and `npm run demo`.
+`read` writes Markdown to stdout and the removal summary to stderr. Use UTF-8 for
+pipes and redirected files. Add `--json` for structured output. In a clone, run
+`npm ci --ignore-scripts` and `npm run demo`.
 
 | Choose | When to use it | Trade-off |
 | --- | --- | --- |
@@ -334,6 +335,11 @@ python evaluate.py --all
 python scripts/reader_bench.py --reader-only
 python scripts/reader_bench.py --reader-only --verify-pixels --limit 5
 ```
+
+To check installation, run `python scripts/check_install.py`. It downloads build and
+Node dependencies, installs the npm and Python packages in a temporary directory and
+tests both commands with a browser it finds on the machine. CI runs this check on
+Linux, macOS and Windows.
 
 The scanner replay uses saved renders and verdicts. For the full converter comparison,
 install `markdownify html2text trafilatura beautifulsoup4 readabilipy` and omit

@@ -27,3 +27,22 @@ jobs:
           echo "ONSCREENONLY_CHROMIUM=$browser" >> "$GITHUB_ENV"
       - run: python -m pytest -q tests
       - run: python evaluate.py --all
+
+  packages:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    name: Packages (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: python scripts/check_install.py
