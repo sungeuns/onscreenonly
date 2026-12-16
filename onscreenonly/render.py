@@ -16,6 +16,7 @@ import os
 import re
 import queue
 import subprocess
+import sys
 import threading
 import time
 import unicodedata
@@ -49,14 +50,18 @@ def node_env():
     return env
 
 
-_CHROME_PATHS = [
-    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    "/Applications/Chromium.app/Contents/MacOS/Chromium",
-    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
-    r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-    r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
-    r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-]
+def _browser_paths():
+    if sys.platform == "darwin":
+        for root in ("/Applications", os.path.expanduser("~/Applications")):
+            for name in ("Google Chrome", "Chromium", "Microsoft Edge"):
+                yield os.path.join(root, name + ".app", "Contents", "MacOS", name)
+    elif sys.platform == "win32":
+        for root in (os.getenv("ProgramFiles", r"C:\Program Files"),
+                     os.getenv("ProgramFiles(x86)", r"C:\Program Files (x86)"),
+                     os.getenv("LOCALAPPDATA", "")):
+            if os.path.isabs(root):
+                yield os.path.join(root, "Google", "Chrome", "Application", "chrome.exe")
+                yield os.path.join(root, "Microsoft", "Edge", "Application", "msedge.exe")
 
 
 def system_chrome():
@@ -67,8 +72,8 @@ def system_chrome():
         path = shutil.which(name)
         if path:
             return path
-    for path in _CHROME_PATHS:
-        if os.path.isfile(path):
+    for path in _browser_paths():
+        if os.path.isabs(path) and os.path.isfile(path):
             return path
     return None
 

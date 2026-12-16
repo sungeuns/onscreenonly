@@ -229,7 +229,8 @@ def cmd_doctor(_args):
     version = ""
     if node:
         node = os.path.abspath(node)
-        version = subprocess.run([node, "--version"], capture_output=True, text=True).stdout.strip()
+        version = subprocess.run([node, "--version"], capture_output=True,
+                                 encoding="utf-8", errors="replace").stdout.strip()
     major = version.lstrip("v").split(".")[0]
     line(major.isdigit() and int(major) >= 20, "node (%s)" % (version or "not found"),
          "install Node.js 20 or newer")
@@ -238,7 +239,7 @@ def cmd_doctor(_args):
 
         def resolves(mod):
             return subprocess.run([node, "-e", "require.resolve(%r)" % mod], env=env, cwd=R.HERE,
-                                  capture_output=True, text=True).returncode == 0
+                                  capture_output=True).returncode == 0
         pw = os.environ.get("ONSCREENONLY_PLAYWRIGHT") or next(
             (m for m in ("playwright", "playwright-core") if resolves(m)), None)
         light = "npm install --prefix ~/.cache/onscreenonly/node playwright-core@1.66.0 markdown-it@14.3.4"
@@ -247,7 +248,7 @@ def cmd_doctor(_args):
         exe = env.get("CHROMIUM_PATH")
         if not exe and pw:
             p = subprocess.run([node, "-e", "console.log(require(%r).chromium.executablePath())" % pw],
-                               env=env, cwd=R.HERE, capture_output=True, text=True)
+                               env=env, cwd=R.HERE, capture_output=True, encoding="utf-8", errors="replace")
             exe = p.stdout.strip()
             if not os.path.exists(exe) and env.get("SYSTEM_CHROME_PATH"):
                 exe = env["SYSTEM_CHROME_PATH"]
@@ -265,6 +266,13 @@ def cmd_doctor(_args):
 
 
 def main(argv=None):
+    if argv is None:
+        # Redirected streams can use an ANSI code page on Windows. CLI pipelines
+        # and MCP exchange UTF-8. Leave consoles and callers' own streams alone.
+        for stream, original in ((sys.stdin, sys.__stdin__), (sys.stdout, sys.__stdout__),
+                                 (sys.stderr, sys.__stderr__)):
+            if stream is not None and stream is original and not stream.isatty() and stream.encoding != "utf-8":
+                stream.reconfigure(encoding="utf-8", errors=stream.errors)
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv and argv[0] not in ("scan", "read", "mcp", "demo", "doctor", "-h", "--help", "--version"):
         argv.insert(0, "scan")                  # `onscreenonly README.md` means `onscreenonly scan README.md`
