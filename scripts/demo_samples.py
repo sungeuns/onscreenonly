@@ -12,7 +12,7 @@ from onscreenonly.read import read_pages
 from onscreenonly.render import node_env
 
 SAMPLES = [("Desk lamp", "examples/hidden-injection.html"), ("Release notes", "onscreenonly/release-notes.html"),
-           ("Package README", "examples/package.md")]
+           ("Package README", "examples/package.md"), ("SQL guide", "examples/order-history.html")]
 
 
 def sample(label, path, page):

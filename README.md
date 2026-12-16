@@ -10,6 +10,10 @@ description, reviews and price. It runs locally in Chromium, with **no LLM or AP
 
 [![The same product page in a browser, through html2text and through onscreenonly](docs/demo.png)](https://sungeuns.github.io/onscreenonly/)
 
+Reading developer docs? [Compare a highlighted SQL example](https://sungeuns.github.io/onscreenonly/#sql-guide).
+The reader keeps the backticks around a column name and drops a hidden note about an
+obsolete table. [See the multilingual checks](REPORT.md#developer-document-checks).
+
 ## Try it in one command
 
 Run this in a terminal with Python 3.9+, Node.js 20+, Git and a recent Chrome, Chromium or Edge.
@@ -20,6 +24,7 @@ npx github:sungeuns/onscreenonly demo
 
 `npx` fetches the project from GitHub and installs its Node dependencies in a cache.
 The demo runs both readers locally on [the same release notes](onscreenonly/release-notes.html).
+You can also [compare the saved outputs in a browser](https://sungeuns.github.io/onscreenonly/#release-notes).
 Look for “The launch has been postponed.” The draft takes up space in the layout, but
 its CSS filter makes it invisible. The pixel check rejects it and keeps the rest.
 
@@ -165,6 +170,11 @@ for a web target, screenshot analysis fails, or the page exceeds the measurement
 (1,280 px wide, up to 16,000 px high, 200,000 candidate UTF-16 units, 20,000 boxes and
 40 million total box pixels). There is no automatic fallback. A blank result can mean
 a page needs JavaScript. Inspect it before relying on it.
+
+For both modes, syntax highlighting inside code is stripped after checking each text
+node. A table containing a multiline code block becomes a sequence of cells in reading
+order so commands keep their line breaks. Review code before running it. Hidden text,
+invisible characters and some encoded runs can still be removed from examples.
 
 For both modes, the fetcher can inline linked stylesheets for HTTP pages. The browser
 cannot fetch external resources during rendering. Local files, nested CSS imports, web

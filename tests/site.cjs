@@ -12,13 +12,22 @@ async function check(browser) {
   const page = await browser.newPage({offline: true});
   const errors = [];
   page.on('pageerror', error => errors.push(error));
-  await page.goto(url);
+  await page.goto(url + '?ref=private#sql-guide');
   const samples = await page.evaluate(() => window.ONSAMPLES);
-  assert.equal(samples.length, 3);
+  assert.equal(samples.length, 4);
+  assert.equal(await page.locator('#sql-guide').getAttribute('aria-pressed'), 'true');
+  const sql = await page.locator('#markdown').textContent();
+  assert.ok(sql.includes('주문 내역') && sql.includes('SELECT `order`, total') && !sql.includes('orders_2023'));
+  // Do not write to the developer's clipboard.
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
+    value: {writeText: async text => { window.lastCopy = text; }},
+  }));
 
-  for (const width of [320, 390, 768, 1024, 1440]) {
+  for (const width of [320, 390, 621, 768, 780, 851, 1024, 1440]) {
     await page.setViewportSize({width, height: 840});
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.ok(await page.locator('.choices span').evaluateAll(labels =>
+      labels.every(label => label.offsetHeight <= Math.ceil(parseFloat(getComputedStyle(label).lineHeight)))));
   }
   for (const sample of samples) {
     const button = page.getByRole('button', {name: sample.label});
@@ -28,6 +37,10 @@ async function check(browser) {
     assert.equal(await page.locator('#plain').textContent(), sample.plain);
     assert.equal(await page.locator('#markdown').textContent(), sample.markdown);
     assert.equal(await page.locator('#removed li').count(), Object.keys(sample.removed).length);
+    await page.locator('#share-example').click();
+    const hash = '#' + await button.getAttribute('id');
+    assert.equal(new URL(page.url()).hash, hash);
+    assert.equal(await page.evaluate(() => window.lastCopy), url + hash);
     await page.getByRole('button', {name: 'View source'}).click();
     const source = page.locator('#source-text');
     assert.ok(await source.isVisible());
@@ -37,10 +50,6 @@ async function check(browser) {
     assert.ok(await source.isHidden());
   }
 
-  // Do not write to the developer's clipboard.
-  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
-    value: {writeText: async text => { window.lastCopy = text; }},
-  }));
   const commands = page.locator('.steps pre');
   assert.deepEqual(await commands.locator('code').allTextContents(), [
     'npx github:sungeuns/onscreenonly demo',
@@ -51,6 +60,18 @@ async function check(browser) {
     await block.getByRole('button').click();
     assert.equal(await page.evaluate(() => window.lastCopy), await block.locator('code').textContent());
   }
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = async () => { throw Error('clipboard disabled'); };
+    location.hash = 'release-notes';
+  });
+  await page.waitForSelector('#release-notes[aria-pressed=true]');
+  await page.locator('#share-example').click();
+  const manual = page.locator('#example-url');
+  assert.ok(await manual.isVisible());
+  assert.equal(await manual.inputValue(), url + '#release-notes');
+  assert.equal(await manual.evaluate(el => el.selectionEnd - el.selectionStart), (await manual.inputValue()).length);
+  await page.locator('#desk-lamp').click();
+  assert.ok(await manual.isHidden());
   assert.deepEqual(errors, []);
   const fallback = await browser.newPage({javaScriptEnabled: false, offline: true});
   await fallback.goto(url);

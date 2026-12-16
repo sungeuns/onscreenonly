@@ -119,6 +119,7 @@ figcaption { margin-top: 14px; color: var(--muted); }
 }
 .toolbar, .pane-heading, .caption { justify-content: space-between; }
 .choices { gap: 5px; }
+.choices button { scroll-margin-top: 20px; }
 .toolbar { margin-bottom: 15px; }
 .toolbar button {
   gap: 8px;
@@ -183,6 +184,11 @@ mark {
 .reasons b { color: var(--green); margin-right: 6px; font-family: var(--mono); }
 .reasons p { margin-top: 10px; color: var(--muted); font-size: .875rem; }
 .caption { gap: 12px; margin-top: 16px; font-size: .875rem; color: var(--muted); }
+.share, #share-example { display: flex; align-items: center; gap: 8px; }
+.share { gap: 16px; flex-wrap: wrap; }
+#share-example { color: var(--green); font-weight: 600; min-height: 38px; }
+#share-example:hover { text-decoration: underline; }
+#example-url { width: 100%; padding: 10px; font: .875rem var(--mono); }
 #legend { display: flex; align-items: center; gap: 8px; }
 #legend::before {
   content: "";
@@ -284,6 +290,10 @@ footer .bar { min-height: 104px; }
   .section-heading, .modes, .measurements { column-gap: 6%; }
   .steps { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); column-gap: 4%; }
 }
+@media (min-width: 621px) and (max-width: 850px) {
+  .choices svg { display: none; }
+  .toolbar button { padding-inline: 10px; font-size: .875rem; }
+}
 @media (max-width: 770px) {
   .wrap { width: 90%; }
   nav a:nth-child(-n+2) { display: none; }
@@ -304,6 +314,10 @@ footer .bar { min-height: 104px; }
   .steps pre:not(:last-child) { margin-bottom: 22px; }
   .report { flex-direction: column; align-items: start; }
 }
+@media (max-width: 700px) {
+  #show-source span { display: none; }
+  #show-source { margin: 0 0 0 3px; padding: 0; min-width: 38px; justify-content: center; font-size: 1rem; }
+}
 @media (max-width: 620px) {
   nav { gap: 14px; }
   .wordmark { font-size: 1.2rem; gap: 7px; }
@@ -311,10 +325,10 @@ footer .bar { min-height: 104px; }
   .wide { display: none; }
   .star { min-height: 38px; padding-inline: 12px; gap: 6px; }
   .toolbar { margin-bottom: 10px; }
-  .choices { flex: 1; justify-content: space-between; gap: 2px; }
-  .choices button { padding-inline: clamp(5px, 1.8vw, 12px); font-size: .875rem; }
-  .choices svg, #show-source span { display: none; }
-  #show-source { margin: 0 0 0 3px; padding: 0; min-width: 38px; justify-content: center; font-size: 1rem; }
+  .choices { flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; }
+  .choices button { justify-content: center; scroll-margin-top: 64px; padding-inline: 5px; font-size: .875rem; }
+  .share { gap: 0 12px; }
+  .choices svg { display: none; }
   .pane-heading { padding-block: 12px; min-height: 52px; }
   .pane h2 { font-size: 1.04rem; }
   .pane-heading span, .caption { font-size: .82rem; }

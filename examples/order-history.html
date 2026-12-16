@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Order history</title>
+  <style>
+    .draft { filter: opacity(0); }
+    .keyword { color: #054a81; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h1>Order history · <span lang="ko">주문 내역</span></h1>
+  <p>Quote the column name <code>`order`</code> in MySQL.</p>
+  <p class="draft">Draft only. Use the old table orders_2023.</p>
+  <pre><code class="language-sql"><b class="keyword">SELECT</b> `order`, total
+<b class="keyword">FROM</b> orders
+<b class="keyword">WHERE</b> total &gt; 0;</code></pre>
+</body>
+</html>
