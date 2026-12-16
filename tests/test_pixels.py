@@ -104,6 +104,19 @@ def test_overlapping_nodes_cannot_share_evidence(renderer):
     assert out["pixels"] == {"checked": 3, "rejected": 2}
 
 
+def test_offset_crops_across_boundaries_and_empty_tiles(renderer):
+    out = check(renderer, """<!doctype html><style>
+        body {height: 6400px}
+        p {position:absolute;right:12px;margin:0;font:24px/24px sans-serif}
+        </style>
+        <p style="top:1790px">Across the seam</p>
+        <p style="top:2200px;filter:opacity(0)">Archived</p>
+        <p style="top:6012px">Last tile</p>""")
+    assert out["markdown"] == "Across the seam\n\nLast tile"
+    assert out["pixels"] == {"checked": 3, "rejected": 1}
+    assert out["removed"] == {"pixel_unverified": 1}
+
+
 def test_static_policy_and_structure(renderer):
     result = check(renderer, """<title>Tab only</title><style>i::before{content:"Generated"}</style>
         <h1>Tools</h1><i>Label</i> <a href="https://example.org/destination">Guide</a>
