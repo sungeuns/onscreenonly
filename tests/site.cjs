@@ -19,9 +19,11 @@ async function check(browser) {
   const sql = await page.locator('#markdown').textContent();
   assert.ok(sql.includes('주문 내역') && sql.includes('SELECT `order`, total') && !sql.includes('orders_2023'));
   // Do not write to the developer's clipboard.
-  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
+  const fakeClipboard = () => Object.defineProperty(navigator, 'clipboard', {
     value: {writeText: async text => { window.lastCopy = text; }},
-  }));
+  });
+  await page.addInitScript(fakeClipboard);
+  await page.evaluate(fakeClipboard);
 
   for (const width of [320, 390, 621, 768, 780, 851, 1024, 1440]) {
     await page.setViewportSize({width, height: 840});
@@ -50,7 +52,7 @@ async function check(browser) {
     assert.ok(await source.isHidden());
   }
 
-  const commands = page.locator('.steps pre');
+  const commands = page.locator('.steps pre:visible');
   assert.deepEqual(await commands.locator('code').allTextContents(), [
     'npx github:sungeuns/onscreenonly demo',
     'npx github:sungeuns/onscreenonly read --verify-pixels github:sungeuns/onscreenonly',
@@ -60,8 +62,51 @@ async function check(browser) {
     await block.getByRole('button').click();
     assert.equal(await page.evaluate(() => window.lastCopy), await block.locator('code').textContent());
   }
+
+  // Exercise the actual clipboard strings. Never install or run web content here.
+  const readme = readFileSync(path.join(root, 'README.md'), 'utf8');
+  const sha = readme.match(/github:sungeuns\/onscreenonly#([0-9a-f]{40}) demo/)[1];
+  const launcher = 'npx --yes --ignore-scripts github:sungeuns/onscreenonly#' + sha;
+  const clients = [
+    ['claude-code', 'claude mcp add --scope local', 'claude mcp remove --scope local onscreenonly'],
+    ['codex', 'codex mcp add', 'codex mcp remove onscreenonly'],
+  ];
+  for (const [id, add, remove] of clients) {
+    await page.goto(url + '#' + id);
+    await page.reload();
+    await page.waitForSelector('#' + id + '[aria-current=location]');
+    assert.equal(await page.locator('.clients [aria-current]').count(), 1);
+    const lines = await commands.locator('code').allTextContents();
+    assert.equal(lines.length, 3);
+    assert.equal(lines[0], launcher + ' demo');
+    assert.equal(lines[1], add + ' onscreenonly -- ' + launcher + ' mcp --verify-pixels');
+    assert.ok(lines[2].includes('read_page') && lines[2].includes(
+      'https://raw.githubusercontent.com/sungeuns/onscreenonly/' + sha + '/onscreenonly/release-notes.html'));
+    assert.equal(await page.locator('.expected code:visible').textContent(), remove);
+    for (const width of [320, 390, 621, 770, 780, 1366]) {
+      await page.setViewportSize({width, height: 860});
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    }
+    for (const [i, block] of (await commands.all()).entries()) {
+      assert.ok(readme.includes('\n' + lines[i] + '\n'));
+      await block.getByRole('button').click();
+      assert.equal(await page.evaluate(() => window.lastCopy), lines[i]);
+    }
+  }
+  await page.locator('#claude-code').focus();
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('#claude-code[aria-current]');
+  await page.goBack();
+  await page.waitForSelector('#codex[aria-current]');
   await page.evaluate(() => {
     navigator.clipboard.writeText = async () => { throw Error('clipboard disabled'); };
+  });
+  await commands.nth(1).getByRole('button').click();
+  assert.equal(await page.evaluate(() => getSelection().toString()), await commands.nth(1).locator('code').textContent());
+  await page.locator('#terminal').click();
+  await page.waitForSelector('#terminal[aria-current]');
+  assert.equal(await commands.first().locator('code').textContent(), 'npx github:sungeuns/onscreenonly demo');
+  await page.evaluate(() => {
     location.hash = 'release-notes';
   });
   await page.waitForSelector('#release-notes[aria-pressed=true]');
@@ -77,6 +122,8 @@ async function check(browser) {
   await fallback.goto(url);
   assert.ok(await fallback.locator('#fallback').isVisible());
   assert.ok(await fallback.locator('#interactive').isHidden());
+  assert.equal(await fallback.locator('.agent pre:visible').count(), 4);
+  assert.equal(await fallback.locator('.steps button').count(), 0);
 }
 
 async function main() {

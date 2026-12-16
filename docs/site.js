@@ -106,6 +106,23 @@
     byId('interactive').hidden = false;
   }
 
+  // Links work with browser history. Without JS all commands stay readable.
+  const clients = byId('install').querySelector('.clients');
+  const routes = [...clients.querySelectorAll('a')];
+  function showSetup() {
+    const active = routes.find(link => link.hash === location.hash) || routes[0];
+    for (const link of routes) {
+      if (link === active) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    }
+    for (const block of document.querySelectorAll('[data-client]')) {
+      block.hidden = !block.dataset.client.split(' ').includes(active.id);
+    }
+  }
+  showSetup();
+  clients.hidden = false;
+  window.addEventListener('hashchange', showSetup);
+
   // Keep plain, selectable commands when scripts or clipboard access are off.
   for (const code of document.querySelectorAll('.steps pre code')) {
     const button = document.createElement('button');
@@ -117,7 +134,7 @@
     icon.append(symbol);
     button.type = 'button';
     const step = code.parentElement.previousElementSibling.querySelector('h3').textContent;
-    button.setAttribute('aria-label', 'Copy commands for ' + step);
+    button.setAttribute('aria-label', 'Copy text for ' + step);
     button.append(icon, 'Copy');
     let reset;
     button.addEventListener('click', async () => {
@@ -125,7 +142,7 @@
       try {
         await navigator.clipboard.writeText(code.textContent);
         button.textContent = 'Copied';
-        byId('copy-status').textContent = 'Copied commands for ' + step;
+        byId('copy-status').textContent = 'Copied text for ' + step;
       } catch {
         const range = document.createRange();
         range.selectNodeContents(code);
@@ -133,7 +150,7 @@
         selection.removeAllRanges();
         selection.addRange(range);
         button.textContent = 'Selected';
-        byId('copy-status').textContent = 'Clipboard unavailable. Commands selected for manual copying.';
+        byId('copy-status').textContent = 'Clipboard unavailable. Text selected for manual copying.'
       }
       reset = setTimeout(() => {
         button.replaceChildren(icon, 'Copy');

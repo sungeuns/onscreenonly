@@ -256,6 +256,30 @@ html:has(dialog[open]) { overflow: hidden; }
 .report { border-width: 1px 0 0; margin-top: 42px; padding-top: 30px; display: flex; justify-content: space-between; align-items: center; gap: 24px; }
 .report p { max-width: 680px; color: #b9cfc1; }
 .report .link { color: #c3f4bb; }
+.clients {
+  display: flex;
+  gap: clamp(16px, 4vw, 48px);
+  border-bottom: 1px solid var(--rule);
+  margin-bottom: 28px;
+}
+.clients a {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  margin-bottom: -1px;
+  border-bottom: 3px solid transparent;
+  color: var(--muted);
+  font-weight: 600;
+  text-decoration: none;
+  scroll-margin-top: 158px;
+}
+.clients a:hover, .clients a[aria-current] { color: var(--green); border-color: currentColor; }
+.agent { overflow-wrap: anywhere; }
+.agent > p { margin-bottom: 28px; }
+.agent a { color: var(--green); }
+.expected { border-top: 1px solid var(--rule); padding-top: 20px; margin-top: 28px; }
+.expected p { margin-bottom: 6px; }
+.expected strong { color: var(--ink); }
 .steps { grid-template-columns: minmax(0, 1fr) minmax(0, 2.85fr); gap: 34px 5%; align-items: start; }
 .steps pre {
   position: relative;
@@ -281,6 +305,10 @@ html:has(dialog[open]) { overflow: hidden; }
 }
 .steps pre button:hover { background: #284339; color: white; }
 .steps pre button:focus-visible { outline-color: #f4c888; }
+.steps .prompt { background: var(--mint); border: 1px solid #b2cbba; color: var(--ink); }
+.steps .prompt button { color: var(--green); }
+.steps .prompt button:hover { background: #d8eada; }
+.steps .prompt button:focus-visible { outline-color: #916103; }
 footer { border-top: 1px solid var(--rule); }
 footer .bar { min-height: 104px; }
 
@@ -295,6 +323,7 @@ footer .bar { min-height: 104px; }
   .toolbar button { padding-inline: 10px; font-size: .875rem; }
 }
 @media (max-width: 770px) {
+  .clients a { scroll-margin-top: 210px; }
   .wrap { width: 90%; }
   nav a:nth-child(-n+2) { display: none; }
   .bar { min-height: 68px; }
@@ -337,6 +366,7 @@ footer .bar { min-height: 104px; }
   footer .bar { flex-direction: column; justify-content: center; gap: 16px; padding-block: 30px; }
 }
 @media (max-width: 410px) {
+  .clients { justify-content: space-between; font-size: .9rem; gap: 8px; }
   .illustration { width: 35%; top: 49px; }
   h1 { font-size: 10.3vw; }
   .actions { gap: 18px; }
