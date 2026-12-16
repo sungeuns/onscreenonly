@@ -146,7 +146,9 @@ print(page["removed"], page["pixels"])
 2. The renderer records a box for each word fragment, splitting long runs every 16 code
    points. It takes screenshots before, during and after masking candidate text with the
    [CSS Custom Highlight API](https://developer.mozilla.org/en-US/docs/Web/API/CSS_Custom_Highlight_API).
-   The DOM nodes stay in place. Screenshots remain in memory.
+   The DOM nodes stay in place. Within each 1,800 px strip, screenshots cover only
+   the rectangle enclosing the candidate boxes. Empty strips are skipped. Screenshots
+   remain in memory.
 3. At least 1% of each box must change by 24 or more in one RGB channel and return to
    the original colour. Pixels shared by different candidate nodes get no credit. If any
    box lacks evidence the entire text node is dropped. Accepted text comes from the DOM,

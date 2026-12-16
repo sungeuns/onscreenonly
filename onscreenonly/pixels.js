@@ -76,7 +76,7 @@ async function prepare() {
 
 // Runs on a separate about:blank page. Decode only one tile at a time with
 // Chromium's own PNG decoder. No additional native or npm dependency.
-async function compare({images, width, height, y, boxes}) {
+async function compare({images, width, height, boxes}) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -95,7 +95,7 @@ async function compare({images, width, height, y, boxes}) {
   // be attributed to either text node, so give neither node credit for it.
   const owner = new Int32Array(width * height);
   for (const [, left, top, right, bottom, id] of boxes) {
-    for (let row = Math.max(top - y, 0); row < Math.min(bottom - y, height); row++) {
+    for (let row = top; row < bottom; row++) {
       for (let j = row * width + left; j < row * width + right; j++) {
         owner[j] = !owner[j] || owner[j] === id + 1 ? id + 1 : -1;
       }
@@ -103,7 +103,7 @@ async function compare({images, width, height, y, boxes}) {
   }
   return boxes.map(([index, left, top, right, bottom]) => {
     let changed = 0;
-    for (let row = Math.max(top - y, 0); row < Math.min(bottom - y, height); row++) {
+    for (let row = top; row < bottom; row++) {
       for (let i = (row * width + left) * 4, end = (row * width + right) * 4; i < end; i += 4) {
         if (owner[i / 4] < 0 || a[i] !== c[i] || a[i+1] !== c[i+1] || a[i+2] !== c[i+2]) continue;
         if (Math.abs(a[i] - b[i]) >= 24 || Math.abs(a[i+1] - b[i+1]) >= 24 ||
@@ -125,12 +125,25 @@ module.exports = async function verify(page, evaluate, cdp, humanView) {
   const analysis = boxes.length ? await page.context().newPage() : null;
   const tile = 1800;
   for (let y = 0; y < height; y += tile) {
-    const clip = {x: 0, y, width, height: Math.min(tile, height - y), scale: 1};
+    // Crop only the screenshot. The page and its layout keep their original
+    // viewport. A box spanning two tiles contributes once on each side.
+    const end = Math.min(y + tile, height);
+    let left = width, right = 0, top = end, bottom = y;
     const local = [];
     boxes.forEach(([id, l, t, r, b], i) => {
-      if (b > y && t < y + clip.height) local.push([i, l, t, r, b, id]);
+      if (b <= y || t >= end) return;
+      t = Math.max(t, y);
+      b = Math.min(b, end);
+      left = Math.min(left, l);
+      top = Math.min(top, t);
+      right = Math.max(right, r);
+      bottom = Math.max(bottom, b);
+      local.push([i, l, t, r, b, id]);
     });
     if (!local.length) continue;
+    const clip = {x: left, y: top, width: right - left, height: bottom - top, scale: 1};
+    const regions = local.map(([i, l, t, r, b, id]) =>
+      [i, l - left, t - top, r - left, b - top, id]);
     const capture = async () => (await cdp.send('Page.captureScreenshot',
       {format: 'png', clip, captureBeyondViewport: true})).data;
     const original = await capture();
@@ -139,7 +152,7 @@ module.exports = async function verify(page, evaluate, cdp, humanView) {
     await evaluate(() => globalThis.pixelCheck.mask(false));
     const restored = await capture();
     const images = original === restored ? [original, masked] : [original, masked, restored];
-    const changes = await analysis.evaluate(compare, {images, width, height: clip.height, y, boxes: local});
+    const changes = await analysis.evaluate(compare, {images, width: clip.width, height: clip.height, boxes: regions});
     for (const [i, n] of changes) hits[i] += n;
   }
   for (const [id] of boxes) rejected[id] = false;
