@@ -36,11 +36,8 @@
   function select(index) {
     const {label, path, plain, markdown, source, removed, pixels} = samples[index];
     choices.forEach((button, i) => button.setAttribute('aria-pressed', i === index));
-    // Share just the example ID, never query parameters from an incoming URL.
-    const url = new URL(location.href);
-    url.search = '';
-    url.hash = choices[index].id;
-    link.value = url.href;
+    // Give link previews their own document. Discard incoming queries and fragments.
+    link.value = new URL(choices[index].id + '.html', location.href).href;
     link.hidden = true;
     shareLabel.textContent = 'Copy example link';
     clearTimeout(resetShare);

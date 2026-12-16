@@ -113,6 +113,16 @@ h1 em {
 #demo { padding-bottom: 76px; border-bottom: 1px solid var(--rule); scroll-margin-top: 1rem; }
 #fallback img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); }
 figcaption { margin-top: 14px; color: var(--muted); }
+.examples { display: flex; gap: 10px 24px; flex-wrap: wrap; margin-block: 24px; color: var(--green); }
+.examples a[aria-current] { color: var(--ink); text-decoration: none; font-weight: bold; }
+.example { padding-block: clamp(28px, 4vw, 52px); }
+.example h1 { font-size: clamp(2rem, 5vw, 3.5rem); max-width: none; }
+.example .intro { font-size: 1.125rem; max-width: 63ch; margin: 16px 0 28px; color: #425149; }
+.example summary { cursor: pointer; color: var(--green); font-weight: 600; overflow-wrap: anywhere; }
+.example details { padding-block: 20px; border-block: 1px solid var(--rule); margin-top: 24px; }
+.example details pre { margin-top: 18px; padding: 20px; border-radius: 8px; background: white; }
+.example .actions { flex-wrap: wrap; }
+.example .actions a { white-space: normal; }
 .toolbar, .choices, .toolbar button, .pane-heading, .pane h2, .caption {
   display: flex;
   align-items: center;
