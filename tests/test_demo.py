@@ -91,12 +91,19 @@ def launch(tmp_path):
 
 @browser
 def test_quickstart(launch):
-    assert "MISS" not in launch("doctor")
+    doctor = launch("doctor")
+    assert "MISS" not in doctor and "ok   local pixel check" in doctor
     before, after = launch("demo").split("2. Layout and pixel checks")
     assert "postponed" in before and "postponed" not in after
     assert "4 text nodes checked, 1 rejected" in after
     for part in (before, after):
         assert "Version 2.4" in part and "Linux and macOS" in part
+
+
+@browser
+def test_doctor_rejects_non_browser(monkeypatch, launch):
+    monkeypatch.setenv("ONSCREENONLY_CHROMIUM", sys.executable)
+    assert "MISS local pixel check" in launch("doctor", status=2)
 
 
 @browser

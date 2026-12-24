@@ -21,7 +21,9 @@ def check(command, cwd, env):
         return result.stdout
 
     assert run("--version").strip() == "onscreenonly " + VERSION
-    print(command, run("doctor"), sep="\n", flush=True)
+    doctor = run("doctor")
+    print(command, doctor, sep="\n", flush=True)
+    assert "ok   local pixel check" in doctor
     layout, pixels = run("demo").split("2. Layout and pixel checks")
     assert "postponed" in layout and "postponed" not in pixels and "Version 2.4" in pixels
     assert "4 text nodes checked, 1 rejected" in pixels

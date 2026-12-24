@@ -8,7 +8,7 @@ inputs:
     description: Files, directories or targets to scan (space separated).
     default: "."
   judge:
-    description: "api (needs anthropic-api-key), or none to only list hidden text."
+    description: "api (needs anthropic-api-key), or none to list hidden fragment counts per file without showing the text."
     default: api
   anthropic-api-key:
     description: Anthropic API key for the judge. Pass it from a repository secret.

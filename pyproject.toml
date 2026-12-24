@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "onscreenonly"
-version = "0.0.1"
-description = "Find text that AI agents read but people do not see, and judge whether it is a prompt injection."
+version = "0.1.0"
+description = "Read web pages and READMEs as Markdown with local Chromium and optional pixel checks."
 readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT"
