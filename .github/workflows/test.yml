@@ -1,5 +1,5 @@
 name: test
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
@@ -29,12 +29,17 @@ jobs:
       - run: python evaluate.py --all
 
   packages:
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     name: Packages (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # Hosted ARM jobs can expire in the queue before any tests run.
+        # Run this workflow manually to exercise the same suite on Apple Silicon.
+        os:
+          - ubuntu-latest
+          - ${{ github.event_name == 'workflow_dispatch' && 'macos-latest' || 'macos-26-intel' }}
+          - windows-latest
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:

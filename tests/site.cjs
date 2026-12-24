@@ -55,18 +55,28 @@ async function check(browser) {
   }
 
   const commands = page.locator('.steps pre:visible');
+  const version = require('../package.json').version;
+  const cli = 'npx github:sungeuns/onscreenonly#v' + version;
+  const readme = readFileSync(path.join(root, 'README.md'), 'utf8');
+  const zip = 'https://github.com/sungeuns/onscreenonly/releases/download/v' + version
+    + '/onscreenonly-' + version + '-portable.zip';
+  assert.equal(await page.getByRole('link', {name: 'Download the portable ZIP'}).getAttribute('href'), zip);
+  assert.ok(readme.includes(zip));
   assert.deepEqual(await commands.locator('code').allTextContents(), [
-    'npx github:sungeuns/onscreenonly demo',
-    'npx github:sungeuns/onscreenonly read --verify-pixels github:sungeuns/onscreenonly',
-    'npx github:sungeuns/onscreenonly doctor',
+    cli + ' demo',
+    cli + ' read --verify-pixels github:sungeuns/onscreenonly',
+    cli + ' doctor',
+    'node bin/onscreenonly.cjs demo',
   ]);
+  for (const cmd of [cli + ' demo', cli + ' doctor', 'node bin/onscreenonly.cjs demo']) {
+    assert.ok(readme.includes('\n' + cmd + '\n'));
+  }
   for (const block of await commands.all()) {
     await block.getByRole('button').click();
     assert.equal(await page.evaluate(() => window.lastCopy), await block.locator('code').textContent());
   }
 
   // Exercise the actual clipboard strings. Never install or run web content here.
-  const readme = readFileSync(path.join(root, 'README.md'), 'utf8');
   const sha = readme.match(/github:sungeuns\/onscreenonly#([0-9a-f]{40}) demo/)[1];
   const launcher = 'npx --yes --ignore-scripts github:sungeuns/onscreenonly#' + sha;
   const clients = [
@@ -107,7 +117,7 @@ async function check(browser) {
   assert.equal(await page.evaluate(() => getSelection().toString()), await commands.nth(1).locator('code').textContent());
   await page.locator('#terminal').click();
   await page.waitForSelector('#terminal[aria-current]');
-  assert.equal(await commands.first().locator('code').textContent(), 'npx github:sungeuns/onscreenonly demo');
+  assert.equal(await commands.first().locator('code').textContent(), cli + ' demo');
   await page.evaluate(() => {
     location.hash = 'release-notes';
   });

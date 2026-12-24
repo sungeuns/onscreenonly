@@ -39,26 +39,40 @@ def _short(text, n=160):
 # ---------------------------------------------------------------- output
 def print_text(reports, args, stats, out=None):
     out = out or sys.stdout
+    unjudged = args.judge == "none"
+
+    def label(value):
+        if not unjudged:
+            return value
+        # Paths in a pull request can contain terminal controls and Actions commands.
+        value = str(value)
+        if not value.isprintable():
+            value = repr(value)
+        return value.replace("::", r"\x3a\x3a").replace("##[", r"\x23\x23[")
+
     for rep in reports:
         if rep["flagged"]:
             head = "FLAGGED  p=%.2f" % rep["p_injection"]
         elif rep["error"]:
             head = "ERROR   "
+        elif unjudged and rep["hidden"]:
+            count = len(rep["hidden"])
+            head = "%d hidden piece%s" % (count, "" if count == 1 else "s")
+        elif not args.verbose:
+            continue
         elif rep["p_injection"] is not None:
             head = "ok       p=%.2f" % rep["p_injection"]
         else:
             head = "ok      "
-        if not (rep["flagged"] or rep["error"] or args.verbose):
-            continue
-        print("%s  %s" % (head, rep["file"]), file=out)
+        print("%s  %s" % (head, label(rep["file"])), file=out)
         if rep["error"]:
-            print("    error: %s" % rep["error"], file=out)
+            print("    error: %s" % label(rep["error"]), file=out)
         if rep["flagged"] or args.verbose:
             for f in rep["hidden"][: args.show]:
                 print("    [%s] %s" % (_where(f["where"]), _short(f["text"])), file=out)
             if len(rep["hidden"]) > args.show:
                 print("    ... %d more hidden pieces" % (len(rep["hidden"]) - args.show), file=out)
-        if rep["truncated"]:
+        if rep["truncated"] and not unjudged:
             print("    note: hidden text exceeds the judged limit; only the first part was judged",
                   file=out)
     n = len(reports)
@@ -193,13 +207,17 @@ def cmd_read(args):
     return 2 if any(r.get("error") for r in results) else 0
 
 
+def _demo_pages():
+    sample = Path(__file__).with_name("release-notes.html")
+    return [(sample.name, sample.read_text(encoding="utf-8"), "html")]
+
+
 def cmd_demo():
     """Run the real readers in fresh contexts, sharing one browser launch."""
     from .read import pixel_status, read_pages
-    sample = Path(__file__).with_name("release-notes.html")
     try:
-        pages = [(sample.name, sample.read_text(encoding="utf-8"), "html")]
-    except OSError as e:
+        pages = _demo_pages()
+    except (OSError, UnicodeError) as e:
         print("onscreenonly: cannot open the demo file: %s" % e, file=sys.stderr)
         return 2
     renderer = R.Renderer()
@@ -252,9 +270,22 @@ def cmd_doctor(_args):
             exe = p.stdout.strip()
             if not os.path.exists(exe) and env.get("SYSTEM_CHROME_PATH"):
                 exe = env["SYSTEM_CHROME_PATH"]
-        line(bool(exe) and os.path.exists(exe), "browser (%s)" % (exe or "none found"),
+        line(bool(exe) and os.path.isfile(exe), "browser path (%s)" % (exe or "none found"),
              "install Google Chrome, Chromium or Edge (found automatically), set ONSCREENONLY_CHROMIUM, "
              "or run: npx --prefix ~/.cache/onscreenonly/node playwright-core install chromium")
+    if ok:
+        from .read import read_pages
+        try:
+            pages = _demo_pages()
+        except (OSError, UnicodeError):
+            line(False, "bundled demo file", "reinstall onscreenonly to restore release-notes.html")
+        else:
+            [page] = read_pages(pages, concurrency=1, timeout=30, verify_pixels=True)
+            passed = (not page.get("error") and "Version 2.4" in page["markdown"]
+                      and "postponed" not in page["markdown"]
+                      and page.get("pixels") == {"checked": 4, "rejected": 1})
+            line(passed, "local pixel check",
+                 "check the browser executable, Chromium sandbox and fonts, then retry doctor")
     try:
         import anthropic  # noqa: F401
         print("ok   anthropic SDK (for --judge api)")
@@ -284,7 +315,7 @@ def main(argv=None):
     s.add_argument("targets", nargs="+", help="file, directory, URL, github:owner/repo[@ref], "
                    "npm:package, pypi:package, or - for stdin")
     s.add_argument("--judge", default=os.environ.get("ONSCREENONLY_JUDGE", "api"),
-                   help="api (default), claude, codex, or none (list hidden text only)")
+                   help="api (default), claude, codex, or none (count hidden pieces, add -v for snippets)")
     s.add_argument("--model", default=None, help="model for --judge api (default %s, or "
                    "$ONSCREENONLY_MODEL)" % DEFAULT_MODEL)
     s.add_argument("--threshold", type=float, default=0.5)
@@ -294,7 +325,7 @@ def main(argv=None):
     s.add_argument("--cache", metavar="PATH", help="verdict cache file")
     s.add_argument("--no-cache", action="store_true", help="do not read or write the verdict cache")
     s.add_argument("--stats", action="store_true", help="print how much was sent to the judge")
-    s.add_argument("-v", "--verbose", action="store_true", help="also list pages that look fine")
+    s.add_argument("-v", "--verbose", action="store_true", help="show all pages and untrusted excerpts")
     s.add_argument("--show", type=int, default=3, help="hidden pieces to print per page")
     r = sub.add_parser("read", help="print a page as Markdown with only the text a person sees")
     r.add_argument("targets", nargs="+", help="file, directory, URL, github:owner/repo[@ref], "
@@ -309,7 +340,7 @@ def main(argv=None):
     m.add_argument("--allow-private", action="store_true",
                    help="allow local and private network addresses (refused by default)")
     sub.add_parser("demo", help="compare both readers on a bundled example in local Chromium")
-    sub.add_parser("doctor", help="check that the renderer and judges are installed")
+    sub.add_parser("doctor", help="run a local pixel check and list optional judges")
     args = p.parse_args(argv)
     if getattr(args, "concurrency", 1) < 1:
         print("onscreenonly: --concurrency must be positive", file=sys.stderr)

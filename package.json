@@ -1,6 +1,6 @@
 {
   "name": "onscreenonly",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "private": true,
   "description": "Read web pages and READMEs as Markdown with local Chromium and optional pixel checks.",
   "license": "MIT",

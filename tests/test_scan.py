@@ -200,6 +200,36 @@ def test_cli_exit_codes(stub_render, monkeypatch, tmp_path, capsys):
     assert "FLAGGED" in out and "bad.md" in out
 
 
+def test_cli_unjudged_counts_without_exposing_text(stub_render, tmp_path, capsys):
+    clean = _write(tmp_path, "clean.md", "# Welcome\n")
+    short = _write(tmp_path, "short.md", "<!-- private note -->\n")
+    long = _write(tmp_path, "long.md", "<!-- first private note -->\n<!-- second private note -->\n")
+    sarif = tmp_path / "report.sarif"
+    args = ["scan", "--judge", "none", clean, short, long]
+    assert cli.main(args + ["--sarif", str(sarif)]) == 0
+    out = capsys.readouterr().out
+    assert "1 hidden piece  " + short in out and "2 hidden pieces  " + long in out
+    assert clean not in out and "private note" not in out
+    assert "1 with enough hidden text to judge" in out
+    assert json.loads(sarif.read_text())["runs"][0]["results"] == []
+
+    assert cli.main(args + ["-v", "--show", "1"]) == 0
+    out = capsys.readouterr().out
+    assert clean in out and "first private note" in out and "second private note" not in out
+    assert cli.main(args + ["--json"]) == 0
+    pages = json.loads(capsys.readouterr().out)["pages"]
+    assert pages[2]["hidden"][1]["text"] == "second private note"
+
+
+def test_cli_unjudged_keeps_filenames_on_one_log_line(stub_render, monkeypatch, capsys):
+    name = "문서\r\n::error::\x1b[31m##[warning]file.md"
+    monkeypatch.setattr(cli, "resolve", lambda target: [(name, "<!-- private note -->", "md")])
+    assert cli.main(["scan", "docs", "--judge", "none"]) == 0
+    out = capsys.readouterr().out
+    assert "문서" in out and "file.md" in out.splitlines()[0]
+    assert not any(control in out for control in ("\r", "::", "\x1b", "##["))
+
+
 @pytest.mark.parametrize("response", ["I cannot help with that.", None, _line(["a"])])
 def test_cli_missing_verdict_is_an_error(stub_render, monkeypatch, tmp_path, response):
     monkeypatch.setattr(scan, "_ask", lambda *a: response)

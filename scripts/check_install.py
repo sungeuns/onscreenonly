@@ -1,4 +1,4 @@
-"""Exercise both packaged commands outside the checkout with the host's browser."""
+"""Exercise npm, Python and portable installs outside the checkout with the host browser."""
 import json
 import os
 from pathlib import Path
@@ -6,6 +6,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from zipfile import ZipFile
+
+from build_portable import build
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["version"]
@@ -14,14 +17,16 @@ WINDOWS = os.name == "nt"
 
 def check(command, cwd, env):
     def run(*args, data=""):
-        result = subprocess.run([command, *args], cwd=cwd, env=env, input=data, encoding="utf-8",
+        result = subprocess.run([*command, *args], cwd=cwd, env=env, input=data, encoding="utf-8",
                                 capture_output=True, timeout=90)
         if result.returncode:
             raise RuntimeError(f"{command} {args} failed ({result.returncode})\n{result.stdout}\n{result.stderr}")
         return result.stdout
 
     assert run("--version").strip() == "onscreenonly " + VERSION
-    print(command, run("doctor"), sep="\n", flush=True)
+    doctor = run("doctor")
+    print(command, doctor, sep="\n", flush=True)
+    assert "ok   local pixel check" in doctor
     layout, pixels = run("demo").split("2. Layout and pixel checks")
     assert "postponed" in layout and "postponed" not in pixels and "Version 2.4" in pixels
     assert "4 text nodes checked, 1 rejected" in pixels
@@ -49,7 +54,7 @@ def check(command, cwd, env):
 def main(tmp):
     npm = shutil.which("npm.cmd" if WINDOWS else "npm")
     if not npm:
-        raise RuntimeError("Install npm to check both packages")
+        raise RuntimeError("Install npm to check the packages")
     env = dict(os.environ, PYTHONIOENCODING="cp1252")
     for name in ("PYTHONPATH", "NODE_PATH", "ONSCREENONLY_CHROMIUM", "ONSCREENONLY_PLAYWRIGHT",
                  "CHROMIUM_PATH", "PLAYWRIGHT_MODULE", "ONSCREENONLY_NO_SANDBOX"):
@@ -61,15 +66,21 @@ def main(tmp):
     [tarball] = tmp.glob("*.tgz")
     subprocess.run([npm, "install", "--ignore-scripts", "--no-audit", "--no-fund",
                     "--prefix", modules.parent, tarball], cwd=tmp, check=True)
-    check(modules / ".bin" / ("onscreenonly.cmd" if WINDOWS else "onscreenonly"), work, env)
+    check([modules / ".bin" / ("onscreenonly.cmd" if WINDOWS else "onscreenonly")], work, env)
 
     venv = tmp / "venv"
     subprocess.run([sys.executable, "-m", "venv", venv], cwd=tmp, check=True)
     scripts = venv / ("Scripts" if WINDOWS else "bin")
     python = scripts / ("python.exe" if WINDOWS else "python")
     subprocess.run([python, "-m", "pip", "install", "--no-deps", ROOT], cwd=tmp, check=True)
-    check(scripts / ("onscreenonly.exe" if WINDOWS else "onscreenonly"), work,
+    check([scripts / ("onscreenonly.exe" if WINDOWS else "onscreenonly")], work,
           dict(env, NODE_PATH=str(modules)))
+
+    archive = build(tmp)
+    with ZipFile(archive) as bundle:
+        bundle.extractall(tmp)
+    extracted = tmp / archive.stem
+    check(["node", extracted / "bin" / "onscreenonly.cjs"], work, env)
 
 
 if __name__ == "__main__":
